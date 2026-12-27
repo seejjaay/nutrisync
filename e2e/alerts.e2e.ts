@@ -42,6 +42,7 @@ test("what a patient can't get reaches the care team", async ({ page }) => {
   await expect(reports.getByText("Metformin 500 mg wasn’t available.")).toHaveCount(0);
 
   await page.getByRole("link", { name: /^Patients/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Patients" })).toBeVisible();
   await page.getByRole("link", { name: /Rosa Dela Cruz/ }).click();
   await page.getByRole("link", { name: "View progress" }).click();
   await expect(page.getByRole("heading", { name: "Day by day" })).toBeVisible();
