@@ -15,6 +15,7 @@ const ICONS = {
   progress: "M5 20v-8M12 20V5M19 20v-5M3 20h18",
   messages: "M4 5h16v11H9l-5 4ZM8 9h8M8 12h5",
   alerts: "M6 17v-6a6 6 0 1 1 12 0v6l2 2H4ZM10 21h4",
+  consult: "M4 5h16v11H9l-5 4ZM12 8v5M9.500 10.500h5",
   station: "M3 21h18M5 21V7l7-4 7 4v14M12 9v6M9 12h6",
   tray: "M3 17h18M5 17a7 7 0 0 1 14 0M12 7v3",
   team: "M9 4H6v17h12V4h-3M9 3h6v3H9zM12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 17c.6-2.4 5.4-2.4 6 0",
@@ -26,7 +27,7 @@ type Item = { to: string; label: string; icon: keyof typeof ICONS };
 const HOME_ITEMS: Record<Role, Item[]> = {
   doctor: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/messages", label: "Messages", icon: "messages" }, { to: "/team", label: "Team", icon: "team" }],
   nurse: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/messages", label: "Messages", icon: "messages" }],
-  dietitian: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/messages", label: "Messages", icon: "messages" }],
+  dietitian: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/consultations", label: "Consults", icon: "consult" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/messages", label: "Messages", icon: "messages" }],
   kitchen: [{ to: "/kitchen", label: "Kitchen", icon: "tray" }],
   patient: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "My routine", icon: "routine" }, { to: "/progress", label: "Progress", icon: "progress" }, { to: "/messages", label: "Messages", icon: "messages" }],
   caregiver: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "Routine", icon: "routine" }, { to: "/progress", label: "Progress", icon: "progress" }, { to: "/messages", label: "Messages", icon: "messages" }],

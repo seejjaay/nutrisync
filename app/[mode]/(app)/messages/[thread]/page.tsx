@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Composer, LiveThread } from "@/components/chat";
+import { PassOn } from "@/components/pass-on";
 import { ThreadList } from "@/components/thread-list";
 import { getThread, listThreads } from "@/lib/chat";
+import { escalationTargets } from "@/lib/escalations";
 import { dateTime } from "@/lib/format";
 import { path } from "@/lib/mode";
 import { HOME, ROLE_LABEL } from "@/lib/rules";
@@ -19,6 +21,8 @@ export default async function ThreadPage({ params }: PageProps<"/[mode]/messages
   const [found, threads] = await Promise.all([getThread(viewer, key), listThreads(viewer)]);
   if (!found) notFound();
   const { thread, messages } = found;
+  // Staff can send a question from the care group on to whoever should answer it.
+  const targets = thread.kind === "group" ? await escalationTargets(viewer, thread.patientId) : [];
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
@@ -42,6 +46,7 @@ export default async function ThreadPage({ params }: PageProps<"/[mode]/messages
                 <p className="text-small font-extrabold">{m.mine ? "You" : m.sender}{!m.mine && `, ${ROLE_LABEL[m.role].toLowerCase()}`}</p>
                 <p className="whitespace-pre-wrap break-words">{m.body}</p>
                 <p className={`text-small ${m.mine ? "text-white/85" : "text-muted"}`}>{dateTime(m.at)}</p>
+                {!m.mine && !!targets.length && (m.role === "patient" || m.role === "caregiver") && <PassOn mode={mode} messageId={m.id} targets={targets} />}
               </li>
             ))}
             <li aria-hidden="true"><LiveThread mode={mode} thread={key} latest={messages.at(-1)?.id ?? 0} /></li>

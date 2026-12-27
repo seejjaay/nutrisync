@@ -1,27 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { confirmArrival, markDone } from "@/app/actions";
+import { confirmArrival, markDone, vitalSeen } from "@/app/actions";
 import { ActionButton } from "@/components/action-button";
 import { KindIcon, Plate } from "@/components/art";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { TicketCard } from "@/components/ticket";
 import { Avatar, PageHead } from "@/components/ui";
 import { wardBoard } from "@/lib/admissions";
+import { ROUTE_LABEL, stationFeeds } from "@/lib/feeding";
 import { clock } from "@/lib/format";
 import { stationMeals } from "@/lib/meals";
 import { path } from "@/lib/mode";
 import { FEEDING_LABEL } from "@/lib/routine";
 import { pageMode, requireViewer } from "@/lib/session";
+import { openVitalAlerts, stationChecks } from "@/lib/vitals";
 
 export const metadata: Metadata = { title: "Station" };
 
 export default async function StationPage({ params }: PageProps<"/[mode]/station">) {
   const mode = await pageMode(params);
   const viewer = await requireViewer(mode, ["nurse"]);
-  const [board, station] = await Promise.all([wardBoard(viewer), stationMeals(viewer)]);
+  const [board, station, feeds, checks, allAlerts] = await Promise.all([
+    wardBoard(viewer), stationMeals(viewer), stationFeeds(viewer), stationChecks(viewer), openVitalAlerts(viewer),
+  ]);
   if (!board || !station) redirect(path(mode, "/patients"));
   const held = station.tickets.filter((t) => t.hold).length;
+  const here = new Set(board.patients.map((p) => p.id));
+  const breaches = allAlerts.filter((a) => here.has(a.patientId));
 
   return (
     <>
@@ -40,6 +46,43 @@ export default async function StationPage({ params }: PageProps<"/[mode]/station
                   <span className="text-small text-muted">Room {p.room}{p.from && `, from ${p.from}`}</span>
                 </span>
                 <ActionButton action={confirmArrival.bind(null, mode, p.id)} label={`✓ Confirm ${p.name.split(" ")[0]} has arrived`} className="btn btn-primary" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!!(breaches.length || checks.length) && (
+        <section aria-labelledby="vitals-title" className="mb-6">
+          <h2 id="vitals-title" className="mb-3">Vital signs</h2>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {breaches.map((a) => (
+              <li key={a.id} className="notice notice-error grid gap-2">
+                <Link href={path(mode, `/patients/${a.patientId}/vitals`)}>{a.patient}</Link>
+                {a.breaches.map((b) => <span key={b.key}>⚠ {b.label} {b.value} is {b.side} the limit of {b.limit}</span>)}
+                <ActionButton action={vitalSeen.bind(null, mode, a.id)} label="✓ Mark as seen" className="btn btn-small" />
+              </li>
+            ))}
+            {checks.map((c) => (
+              <li key={c.patientId} className="card card-tint !p-4">
+                <Link href={path(mode, `/patients/${c.patientId}/vitals`)} className="font-extrabold">{c.name}, room {c.room}</Link>
+                <span className="block">⏰ Vital signs check is due</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!!feeds.length && (
+        <section aria-labelledby="feeds-title" className="mb-6">
+          <h2 id="feeds-title" className="mb-3">Tube and IV feeds due</h2>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {feeds.map((f) => (
+              <li key={`${f.orderId}-${f.time}`} className="card card-medicine !p-4">
+                <p className="font-extrabold">{f.name}, room {f.room}</p>
+                <p><span className="chip chip-medicine">{ROUTE_LABEL[f.route]}</span></p>
+                <p className="my-2">{clock(f.time)} · {f.product}, {f.amountMl} mL{f.rate && ` at ${f.rate}`}</p>
+                <Link href={path(mode, `/patients/${f.patientId}/feeding`)} className="btn btn-small">Record this feed</Link>
               </li>
             ))}
           </ul>

@@ -1,12 +1,15 @@
 import "server-only";
 import { manilaDate } from "./age";
 import { audit } from "./audit";
+import { listConsultations } from "./consults";
 import { db, rows } from "./db";
+import { listEscalations } from "./escalations";
 import { listHolds } from "./meals";
 import { canSee, listPatients, visibleIds } from "./people";
 import { weekEnding, type Missed } from "./progress";
 import { loadProgress } from "./routines";
 import { isStaff } from "./rules";
+import { openVitalAlerts } from "./vitals";
 import type { Result, Viewer } from "./types";
 
 export type Report = {
@@ -53,7 +56,11 @@ export async function countAlerts(viewer: Viewer): Promise<number> {
   const { count, error } = await db().from("reports").select("id", { count: "exact", head: true })
     .eq("clinic_id", viewer.clinicId).in("patient_id", ids).gte("due_date", weekEnding(manilaDate())[0]).is("seen_at", null);
   if (error) throw new Error(error.message);
-  return (count ?? 0) + (await listHolds(viewer)).length;
+  const [holds, breaches, passed, requests] = await Promise.all([
+    listHolds(viewer), openVitalAlerts(viewer), listEscalations(viewer),
+    viewer.role === "dietitian" ? listConsultations(viewer) : Promise.resolve([]),
+  ]);
+  return (count ?? 0) + holds.length + breaches.length + passed.length + requests.filter((c) => c.status === "requested").length;
 }
 
 export async function markSeen(viewer: Viewer, reportId: number): Promise<Result> {

@@ -75,4 +75,27 @@ export async function seedHospital(clinic_id: string, who: Who) {
   const records = routines.map(([patient, content]) => ({ clinic_id, patient_id: who[patient].id, content }));
   rows(await db().from("routine_drafts").insert(records.map((r) => ({ ...r, updated_by: by.published_by, updated_by_name: by.published_by_name }))));
   rows(await db().from("routine_versions").insert(records.map((r) => ({ ...r, ...by, version: 1, published_at: since }))));
+
+  // Andres is fed by tube: a feed due soon, and what has gone in and out so far.
+  const nurse = who["nurse-joy"].name;
+  const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  rows(await db().from("feed_orders").insert({
+    clinic_id, patient_id: who.andres.id, route: "tube", product: "Standard polymeric formula", amount_ml: 250, rate: "100 mL/hr",
+    times: [soon(45)], note: "Flush the tube before and after.", ordered_by_name: who.dietitian.name,
+  }));
+  const fluid = (patient: string, direction: string, category: string, amount_ml: number, minutes: number) =>
+    ({ clinic_id, patient_id: who[patient].id, direction, category, amount_ml, at: ago(minutes), recorded_by_name: nurse });
+  rows(await db().from("fluids").insert([
+    fluid("andres", "in", "tube", 250, 200), fluid("andres", "out", "urine", 320, 120),
+    fluid("teresa", "in", "drink", 240, 90), fluid("teresa", "out", "urine", 300, 30),
+  ]));
+
+  // Teresa has limits typed by her doctor, and one reading over them.
+  rows(await db().from("vital_plans").insert({
+    clinic_id, patient_id: who.teresa.id, limits: { temp: { max: 38 }, sys: { min: 90, max: 140 } }, every_minutes: 240, set_by_name: who["dr-sy"].name,
+  }));
+  rows(await db().from("vitals").insert([
+    { clinic_id, patient_id: who.teresa.id, at: ago(250), readings: { temp: 37.1, pulse: 82, sys: 128, dia: 80 }, breaches: [], recorded_by_name: nurse },
+    { clinic_id, patient_id: who.teresa.id, at: ago(12), readings: { temp: 38.4, pulse: 96, sys: 132, dia: 84 }, breaches: [{ key: "temp", label: "Temperature", value: 38.4, limit: 38, side: "above" }], recorded_by_name: nurse },
+  ]));
 }

@@ -30,7 +30,7 @@ const load = cache(async (viewer: Viewer): Promise<{ threads: Thread[]; from: st
     id: p.id,
     name: p.name,
     adult: isAdult(p.birthDate),
-    doctors: people.filter((a) => a.role === "doctor" && rows(team).some((t) => t.patient_id === p.id && t.staff_id === a.id)),
+    doctors: people.filter((a) => (a.role === "doctor" || a.role === "dietitian") && rows(team).some((t) => t.patient_id === p.id && t.staff_id === a.id)),
     caregivers: rows(carers)
       .filter((c) => c.patient_id === p.id)
       .map((c) => ({ id: c.caregiver_id, name: people.find((a) => a.id === c.caregiver_id)?.name ?? "Caregiver", relation: c.relation })),

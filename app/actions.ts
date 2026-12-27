@@ -7,11 +7,16 @@ import * as admissions from "@/lib/admissions";
 import * as alerts from "@/lib/alerts";
 import * as auth from "@/lib/auth";
 import * as chat from "@/lib/chat";
+import * as consults from "@/lib/consults";
+import * as escalations from "@/lib/escalations";
+import * as feeding from "@/lib/feeding";
 import { demoEnabled, isMode, path, type Mode } from "@/lib/mode";
 import * as meals from "@/lib/meals";
 import * as people from "@/lib/people";
 import * as referrals from "@/lib/referrals";
 import * as routines from "@/lib/routines";
+import { VITALS } from "@/lib/vital-signs";
+import * as vitals from "@/lib/vitals";
 import { CLINICAL, homeFor } from "@/lib/rules";
 import { clearSession, origin, readToken, requireViewer, setSession, signInPath } from "@/lib/session";
 
@@ -271,4 +276,79 @@ export async function holdRelease(mode: Mode, holdId: string): Promise<FormState
 
 export async function trayCleared(mode: Mode, id: number): Promise<FormState> {
   return answer(await meals.clearCancelled(await requireViewer(mode, ["kitchen"]), Number(id)));
+}
+
+export async function orderFeed(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, CLINICAL);
+  return answer(await feeding.addFeedOrder(viewer, String(patientId), {
+    route: text(form, "route"), product: text(form, "product"), amountMl: Number(text(form, "amount")), rate: text(form, "rate"),
+    times: form.getAll("time").map(String), note: text(form, "note"),
+  }), "Feed ordered");
+}
+
+export async function stopFeed(mode: Mode, orderId: string): Promise<FormState> {
+  return answer(await feeding.stopFeedOrder(await requireViewer(mode, CLINICAL), String(orderId)));
+}
+
+export async function feedGiven(mode: Mode, orderId: string, time: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, CLINICAL);
+  return answer(await feeding.giveFeed(viewer, String(orderId), String(time), Number(text(form, "amount"))), "Recorded");
+}
+
+export async function addFluid(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, CLINICAL);
+  const [direction, category] = text(form, "what").split(":");
+  return answer(await feeding.recordFluid(viewer, String(patientId), { direction, category, amountMl: Number(text(form, "amount")) }), "Recorded");
+}
+
+export async function strikeEntry(mode: Mode, id: number, form: FormData): Promise<FormState> {
+  return answer(await feeding.strikeFluid(await requireViewer(mode, CLINICAL), Number(id), text(form, "reason")), "Struck out");
+}
+
+export async function addVitals(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, CLINICAL);
+  return answer(await vitals.recordVitals(viewer, String(patientId), Object.fromEntries(Object.keys(VITALS).map((k) => [k, text(form, k)]))), "Vitals recorded");
+}
+
+export async function saveVitalPlan(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, CLINICAL);
+  const limits = Object.fromEntries(Object.keys(VITALS).map((k) => [k, { min: text(form, `${k}-min`), max: text(form, `${k}-max`) }]));
+  const every = text(form, "every");
+  return answer(await vitals.setVitalPlan(viewer, String(patientId), limits, every ? Number(every) : null), "Limits saved");
+}
+
+export async function vitalSeen(mode: Mode, id: number): Promise<FormState> {
+  return answer(await vitals.markVitalSeen(await requireViewer(mode, CLINICAL), Number(id)));
+}
+
+export async function askConsultation(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, ["patient", "caregiver"]);
+  return answer(await consults.requestConsultation(viewer, String(patientId), text(form, "topic"), text(form, "question")), "Sent to the dietitians");
+}
+
+export async function answerConsultation(mode: Mode, id: string, form: FormData): Promise<FormState> {
+  return answer(await consults.replyConsultation(await requireViewer(mode, ["dietitian"]), String(id), text(form, "reply")), "Reply sent");
+}
+
+export async function offerConsultation(mode: Mode, id: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, ["dietitian"]);
+  const times = form.getAll("time").map(String).filter(Boolean).map((t) => `${t}:00+08:00`);
+  return answer(await consults.offerConsultTimes(viewer, String(id), times, text(form, "url")), "Times sent");
+}
+
+export async function chooseConsultation(mode: Mode, id: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, ["patient", "caregiver"]);
+  return answer(await consults.pickConsultTime(viewer, String(id), text(form, "time")), "Booked");
+}
+
+export async function closeConsultation(mode: Mode, id: string): Promise<FormState> {
+  return answer(await consults.closeConsultation(await requireViewer(mode, ["dietitian"]), String(id)));
+}
+
+export async function passQuestion(mode: Mode, messageId: number, toId: string): Promise<FormState> {
+  return answer(await escalations.passOn(await requireViewer(mode, CLINICAL), Number(messageId), String(toId)));
+}
+
+export async function questionAnswered(mode: Mode, id: number): Promise<FormState> {
+  return answer(await escalations.markAnswered(await requireViewer(mode, CLINICAL), Number(id)));
 }

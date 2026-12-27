@@ -79,6 +79,17 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
           </Link>
         </span>
       </section>
+      <nav aria-label="Monitoring" className="mb-5 grid gap-3 sm:grid-cols-2">
+        <Link href={path(mode, `/patients/${patient.id}/feeding`)} className="card card-link card-medicine !p-4">
+          <span className="block font-extrabold">Feeding and fluids ›</span>
+          <span className="text-small text-muted">Tube and IV feeds, intake and output</span>
+        </Link>
+        <Link href={path(mode, `/patients/${patient.id}/vitals`)} className="card card-link card-meal !p-4">
+          <span className="block font-extrabold">Vital signs ›</span>
+          <span className="text-small text-muted">Readings, limits and check schedule</span>
+        </Link>
+      </nav>
+
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="grid gap-5">
           <AdmissionCard mode={mode} patientId={patient.id} admission={admission} wards={wards} />

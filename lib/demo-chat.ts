@@ -5,6 +5,7 @@ import type { Role } from "./types";
 type Who = { id: string; name: string; role: Role };
 
 export async function seedChat(clinicId: string, people: { doctor: Who; nurse: Who; rosa: Who; liza: Who; ramon: Who; miko: string }) {
+  // A question from the family, already passed on to the doctor by the nurse.
   const { doctor, nurse, rosa, liza, ramon, miko } = people;
   const at = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3_600_000).toISOString();
   const say = (patient: string, thread: string, who: Who, hoursAgo: number, body: string) => ({
@@ -21,4 +22,15 @@ export async function seedChat(clinicId: string, people: { doctor: Who; nurse: W
     say(miko, `g_${miko}`, ramon, 26, "Miko eats lunch at school. I will pack it the night before."),
     say(miko, `g_${miko}`, nurse, 25, "Great. Please tell the teacher about the peanut allergy too."),
   ]));
+
+  const [question] = rows(await db().from("messages").insert(
+    say(rosa.id, `g_${rosa.id}`, liza, 2, "Can Mama have mango as a snack, or is it too sweet?"),
+  ).select("id"));
+  rows(await db().from("escalations").insert({
+    clinic_id: clinicId, patient_id: rosa.id, message_id: question.id, to_id: doctor.id, to_name: doctor.name, by_name: nurse.name,
+  }));
+  rows(await db().from("consultations").insert({
+    clinic_id: clinicId, patient_id: rosa.id, requested_by: liza.id, requested_by_name: liza.name, topic: "Food choices",
+    question: "We live far from the clinic. Could we talk online about which fruits are better for Mama?",
+  }));
 }

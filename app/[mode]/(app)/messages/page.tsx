@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Plate } from "@/components/art";
 import { ThreadList } from "@/components/thread-list";
@@ -20,6 +21,12 @@ export default async function MessagesPage({ params }: PageProps<"/[mode]/messag
   return (
     <>
       <PageHead title="Messages" sub={isStaff(viewer.role) ? "Patients, families and care groups" : "Your care team and family"} />
+      {(viewer.role === "patient" || viewer.role === "caregiver") && (
+        <p className="mb-5"><Link href={path(mode, "/consultations")} className="btn btn-primary">Ask a dietitian</Link></p>
+      )}
+      {(viewer.role === "doctor" || viewer.role === "nurse") && (
+        <p className="mb-5"><Link href={path(mode, "/consultations")} className="btn">Consultation requests</Link></p>
+      )}
       {threads.length ? (
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <ThreadList mode={mode} threads={threads} />
