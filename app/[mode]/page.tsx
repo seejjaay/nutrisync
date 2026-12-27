@@ -29,7 +29,7 @@ export default async function Start({ params }: PageProps<"/[mode]">) {
           <h1>Who do you want to be?</h1>
           <p className="mt-2 text-muted">Everyone here is made up. You can switch at any time.</p>
         </div>
-        <Plate className="hidden w-72 shrink-0 sm:block" />
+        <Plate className="hidden w-44 shrink-0 sm:block" />
       </div>
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
         {groups.map((group) => (
@@ -40,7 +40,7 @@ export default async function Start({ params }: PageProps<"/[mode]">) {
                 <li key={a.pick}>
                   <form action={openDemo.bind(null, a.pick)}>
                     <button className="card card-link flex w-full cursor-pointer items-center gap-4 !p-4 text-left">
-                      <Avatar look={a.child ? "child" : a.role} size={56} />
+                      <Avatar look={a.child ? "child" : a.role} name={a.name} size={56} />
                       <span className="flex-1 leading-tight">
                         <span className="block font-extrabold">{a.name}</span>
                         <span className="text-small text-muted">{ROLE_LABEL[a.role]}{a.ward && `, ${a.ward}`}</span>

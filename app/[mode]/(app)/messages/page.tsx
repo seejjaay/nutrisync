@@ -31,7 +31,7 @@ export default async function MessagesPage({ params }: PageProps<"/[mode]/messag
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <ThreadList mode={mode} threads={threads} />
           <div className="card hidden py-10 text-center lg:block">
-            <Plate className="mx-auto w-full max-w-xs" />
+            <Plate className="mx-auto w-full max-w-48" />
             <p className="mt-4 text-muted">Choose a conversation.</p>
           </div>
         </div>

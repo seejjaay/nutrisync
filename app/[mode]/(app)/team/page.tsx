@@ -41,7 +41,7 @@ export default async function TeamPage({ params }: PageProps<"/[mode]/team">) {
                 <ul className="card divide-y divide-line !px-4 !py-1">
                   {members.map((s) => (
                     <li key={s.id} className="flex flex-wrap items-center gap-3 py-3 [&>details[open]]:basis-full">
-                      <Avatar look={s.role} size={40} />
+                      <Avatar look={s.role} name={s.name} size={40} />
                       <span className="min-w-40 flex-1 leading-tight">
                         <span className="block font-extrabold">{s.name}{s.id === viewer.accountId && " (you)"}</span>
                         {s.email && <span className="block break-all text-small text-muted">{s.email}</span>}

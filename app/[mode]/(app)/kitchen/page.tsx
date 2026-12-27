@@ -64,7 +64,7 @@ export default async function KitchenPage({ params, searchParams }: PageProps<"/
 
       {!shown.length ? (
         <div className="card py-8 text-center">
-          <Plate className="mx-auto w-full max-w-xs" />
+          <Plate className="mx-auto w-full max-w-48" />
           <p className="mt-4 text-muted">No trays to make here right now.</p>
         </div>
       ) : (

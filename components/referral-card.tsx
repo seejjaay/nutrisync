@@ -11,7 +11,7 @@ export function ReferralCard({ mode, referral }: { mode: Mode; referral: Referra
     (referral.viewing === "receiver" && ["requested", "booked", "seen"].includes(referral.status));
   return (
     <Link href={path(mode, `/referrals/${referral.id}`)} className="card card-link flex items-center gap-4 !p-4">
-      <Avatar look={referral.viewing === "receiver" ? "patient" : "doctor"} />
+      <Avatar look={referral.viewing === "receiver" ? "patient" : "doctor"} name={referral.viewing === "receiver" ? referral.patient : referral.to} />
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block font-extrabold">{title}</span>
         <span className="block text-small text-muted">From {referral.from}</span>

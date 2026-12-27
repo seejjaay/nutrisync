@@ -86,7 +86,7 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/[m
             </p>
           )}
         </div>
-        {total > 0 ? <Ring done={done} total={total} /> : <Avatar look={viewer.child ? "child" : viewer.role} size={88} />}
+        {total > 0 ? <Ring done={done} total={total} /> : <Avatar look={viewer.child ? "child" : viewer.role} name={viewer.name} size={88} />}
       </header>
 
       {caring && <PatientSwitcher mode={mode} page="/today" patients={patients} chosen={patient.id} />}
@@ -100,7 +100,7 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/[m
         <div className="grid gap-6">
           {!total && !day.asNeeded.length && (
             <section className="card py-8 text-center">
-              <Plate className="mx-auto w-full max-w-xs" />
+              <Plate className="mx-auto w-full max-w-48" />
               <h2 className="mt-4">{day.published ? "Nothing scheduled today" : "No routine yet"}</h2>
               <p className="mx-auto mt-2 max-w-md text-muted">
                 {day.published
@@ -148,7 +148,7 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/[m
             <ul className="grid gap-3">
               {patient.careTeam.map((s) => (
                 <li key={s.id} className="flex items-center gap-3 leading-tight">
-                  <Avatar look={s.role} />
+                  <Avatar look={s.role} name={s.name} />
                   <span><span className="block font-extrabold">{s.name}</span><span className="text-small text-muted">{ROLE_LABEL[s.role]}</span></span>
                 </li>
               ))}

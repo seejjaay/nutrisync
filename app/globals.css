@@ -194,7 +194,46 @@
   @keyframes appear { to { opacity: 1; } }
 }
 
+/* The layered sign-in picture: each piece floats at its own pace and leans toward the pointer. */
+@layer components {
+  .scene { position: relative; aspect-ratio: 728 / 1050; --x: 0; --y: 0; }
+  .scene .piece {
+    position: absolute;
+    translate: calc(var(--x) * var(--depth) * 1px) calc(var(--y) * var(--depth) * 0.6px);
+    transition: translate 0.35s ease-out;
+  }
+  .scene .piece img, .scene .idle, .scene .react { display: block; width: 100%; height: auto; }
+  .scene button { cursor: pointer; border-radius: 1.5rem; -webkit-tap-highlight-color: transparent; }
+  .scene button:hover .react { filter: drop-shadow(0 10px 14px rgb(179 27 91 / 0.18)); }
+  .scene .react { transform-origin: 50% 90%; }
+  .scene .nurse .idle { animation: breathe 4.2s ease-in-out infinite; transform-origin: 50% 100%; }
+  .scene .plate .idle { animation: drift 5s ease-in-out -1.5s infinite; }
+  .scene .glass .idle { animation: drift 4.4s ease-in-out -3s infinite; }
+  .scene .pills .idle { animation: drift 3.6s ease-in-out -0.5s infinite; }
+  .scene .spark .idle { animation: twinkle 2.6s ease-in-out infinite; }
+  .scene .bubble {
+    position: absolute;
+    right: 2%;
+    top: 0;
+    max-width: 75%;
+    background: #fff;
+    border-radius: 1.2rem 1.2rem 1.2rem 0.3rem;
+    padding: 0.6rem 0.9rem;
+    font-size: var(--text-small);
+    font-weight: 800;
+    box-shadow: 0 8px 24px rgb(58 31 46 / 0.14);
+    animation: pop 0.25s ease-out;
+    pointer-events: none;
+  }
+  @keyframes breathe { 50% { transform: translateY(-0.7%) scale(1.012); } }
+  @keyframes drift { 50% { transform: translateY(-6px); } }
+  @keyframes twinkle { 50% { transform: scale(0.55) rotate(18deg); opacity: 0.55; } }
+  @keyframes pop { from { scale: 0.8; opacity: 0; } }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .scene .piece { translate: none; transition: none; }
+  .scene .idle, .scene .bubble { animation: none !important; }
   .card-link, .btn { transition: none; }
   .card-link:hover { translate: none; }
   .btn:active:not(:disabled) { scale: 1; }

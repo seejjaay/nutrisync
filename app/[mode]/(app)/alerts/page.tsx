@@ -106,7 +106,7 @@ export default async function AlertsPage({ params }: PageProps<"/[mode]/alerts">
       )}
       {!reports.length && !missed.length && !holds.length && !urgent ? (
         <section className="card py-8 text-center">
-          <Plate className="mx-auto w-full max-w-xs" />
+          <Plate className="mx-auto w-full max-w-48" />
           <h2 className="mt-4">All caught up</h2>
           <p className="mt-2 text-muted">Nothing needs your attention right now.</p>
         </section>

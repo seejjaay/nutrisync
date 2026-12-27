@@ -1,17 +1,14 @@
+import Image from "next/image";
+import logo from "@/assets/logo.webp";
+import { faceFor } from "@/lib/faces";
 import { Character, type Look } from "./characters";
 
 export function Logo({ size = 32 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true">
-      <rect width="48" height="48" rx="14" fill="#B31B5B" />
-      <path d="M14 30c0-10 7-16 20-16 0 13-6 20-15 20-2 0-3.6-.6-5-4Z" fill="#fff" />
-      <path d="M14 36c3-7 8-11 14-14" stroke="#B31B5B" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-    </svg>
-  );
+  return <Image src={logo} alt="" width={size} height={size} unoptimized loading="eager" className="shrink-0 rounded-xl" />;
 }
 
 /** The default picture for someone: a little character for their role. */
-export const Avatar = ({ look, size }: { look: Look; size?: number }) => <Character look={look} size={size} />;
+export const Avatar = ({ look, name, size }: { look: Look; name?: string; size?: number }) => <Character look={faceFor(look, name)} size={size} />;
 
 export function PageHead({ title, sub, back, action }: { title: string; sub?: React.ReactNode; back?: React.ReactNode; action?: React.ReactNode }) {
   return (

@@ -50,7 +50,7 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
     <>
       <Link href={path(mode, "/patients")} className="mb-2 inline-block text-small font-bold">‹ All patients</Link>
       <div className="flex items-start gap-4">
-        <Avatar look={patient.age < 18 ? "child" : "patient"} size={72} />
+        <Avatar look={patient.age < 18 ? "child" : "patient"} name={patient.name} size={72} />
         <PageHead title={patient.name} sub={`${patient.age} years old`} />
       </div>
       <section className="hero mb-5 flex flex-wrap items-center gap-4" aria-labelledby="routine-title">
@@ -148,7 +148,7 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
               {patient.caregivers.map((c) => (
                 <li key={c.id} className="grid gap-2">
                   <span className="flex items-center gap-3 leading-tight">
-                    <Avatar look="caregiver" />
+                    <Avatar look="caregiver" name={c.name} />
                     <span><span className="block font-extrabold">{c.name}</span><span className="text-small text-muted">{c.relation}</span></span>
                   </span>
                   {access(c)}
@@ -172,7 +172,7 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
             <ul className="grid gap-3">
               {patient.careTeam.map((s) => (
                 <li key={s.id} className="flex items-center gap-3 leading-tight">
-                  <Avatar look={s.role} />
+                  <Avatar look={s.role} name={s.name} />
                   <span><span className="block font-extrabold">{s.name}</span><span className="text-small text-muted">{ROLE_LABEL[s.role]}</span></span>
                 </li>
               ))}

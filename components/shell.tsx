@@ -83,7 +83,7 @@ export function Shell({ mode, name, role, look, badges, station, children }: {
         <Logo />
         <p className="flex-1 text-lead font-extrabold">NutriSync</p>
         <Link href={path(mode, "/account")} aria-label="Account" className="rounded-full">
-          <Avatar look={look} />
+          <Avatar look={look} name={name} />
         </Link>
       </header>
 
@@ -91,7 +91,7 @@ export function Shell({ mode, name, role, look, badges, station, children }: {
         <p className="mb-6 flex items-center gap-3 text-lead font-extrabold"><Logo size={38} />NutriSync</p>
         <nav aria-label="Main" className="grid gap-1">{items.map((i) => link(i, false))}</nav>
         <div className="mt-auto flex items-center gap-3">
-          <Avatar look={look} />
+          <Avatar look={look} name={name} />
           <p className="min-w-0 leading-tight">
             <span className="block font-extrabold">{name}</span>
             <span className="text-small text-muted">{ROLE_LABEL[role]}</span>

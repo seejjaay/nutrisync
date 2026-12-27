@@ -11,7 +11,7 @@ export function ThreadList({ mode, threads, open }: { mode: Mode; threads: Threa
         <li key={t.key}>
           <Link href={path(mode, `/messages/${t.key}`)} aria-current={open === t.key ? "page" : undefined}
             className={`card card-link flex items-center gap-3 !p-3 ${open === t.key ? "!border-berry" : ""}`}>
-            <Avatar look={t.kind === "group" ? "caregiver" : t.about.startsWith("Private") ? "doctor" : t.about === "Patient" ? "patient" : "caregiver"} />
+            <Avatar look={t.kind === "group" ? "caregiver" : t.about.startsWith("Private") ? "doctor" : t.about === "Patient" ? "patient" : "caregiver"} name={t.title} />
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block font-extrabold">{t.title}</span>
               <span className="block text-small text-muted">{t.about}</span>

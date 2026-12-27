@@ -12,4 +12,4 @@ export function proxy(request: NextRequest) {
   return NextResponse.rewrite(url, target === "/404" ? { status: 404 } : undefined);
 }
 
-export const config = { matcher: ["/((?!_next/|icon.svg|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!_next/|icon.png|favicon.ico).*)"] };

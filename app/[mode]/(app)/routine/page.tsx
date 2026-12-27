@@ -56,7 +56,7 @@ export default async function RoutinePage({ params, searchParams }: PageProps<"/
       {routine && <p className="mb-5"><Link href={path(mode, `/print/${patient.id}`)} className="btn">Print this routine</Link></p>}
       {!routine ? (
         <section className="card py-8 text-center">
-          <Plate className="mx-auto w-full max-w-xs" />
+          <Plate className="mx-auto w-full max-w-48" />
           <h2 className="mt-4">No routine yet</h2>
           <p className="mt-2 text-muted">It appears here once the care team publishes it.</p>
         </section>

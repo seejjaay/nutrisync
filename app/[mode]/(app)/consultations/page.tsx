@@ -89,7 +89,7 @@ export default async function ConsultationsPage({ params }: PageProps<"/[mode]/c
         <div className="grid gap-5">
           {!list.length && (
             <div className="card py-8 text-center">
-              <Plate className="mx-auto w-full max-w-xs" />
+              <Plate className="mx-auto w-full max-w-48" />
               <p className="mt-4 text-muted">No consultation requests yet.</p>
             </div>
           )}
