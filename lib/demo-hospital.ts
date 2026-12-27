@@ -49,8 +49,8 @@ export async function seedHospital(clinic_id: string, who: Who) {
   });
 
   const routines: [string, Routine][] = [
-    ["teresa", plan("Low salt", ["Soft food", "No added salt"], ["oral"], [
-      meal("Snack", soon(40), ["banana", "yogurt"], "Cut the banana into small pieces."),
+    ["teresa", plan("Low salt", ["No added salt"], ["oral"], [
+      meal("Snack", soon(40), ["apple", "yogurt"], "Peel the apple and slice it thinly."),
       meal("Dinner", "18:00", ["white-rice", "chicken-breast", "squash"]),
       meal("Breakfast", "07:00", ["oatmeal", "papaya"]),
       meal("Lunch", "12:00", ["brown-rice", "tilapia", "malunggay"]),

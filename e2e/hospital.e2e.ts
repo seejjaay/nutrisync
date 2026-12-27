@@ -19,7 +19,7 @@ test("a meal problem holds the tray until the dietitian releases it", async ({ p
   await noSidewaysScroll(page);
 
   await meal.getByRole("button", { name: /^Report a problem/ }).click();
-  await meal.getByLabel("Describe it").fill("She cannot swallow the banana today.");
+  await meal.getByLabel("Describe it").fill("Sore mouth, cannot chew the apple today.");
   await meal.getByRole("button", { name: "Hold this meal" }).click();
   await expect(meal.getByText("⚠ On hold: Wrong food")).toBeVisible();
   await expect(meal.getByRole("button", { name: /^Eaten:/ })).toBeDisabled();
