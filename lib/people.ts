@@ -1,3 +1,4 @@
+import type { Place } from "./patient-status";
 import "server-only";
 import { ageOn, isAdult, manilaDate } from "./age";
 import { audit } from "./audit";
@@ -184,13 +185,16 @@ export async function updateAllergies(viewer: Viewer, patientId: string, food: s
 }
 
 /** "Ward 3A, room 302" for each of the viewer's patients who is admitted. */
-export async function wardLabels(viewer: Viewer): Promise<Map<string, string>> {
+export async function wardPlaces(viewer: Viewer): Promise<Map<string, Place>> {
   const ids = await visibleIds(viewer);
   if (!ids.length) return new Map();
   const [stays, wards] = await Promise.all([
-    db().from("admissions").select("patient_id, ward_id, next_ward_id, room, status").eq("clinic_id", viewer.clinicId).in("patient_id", ids).neq("status", "discharged"),
+    db().from("admissions").select("patient_id, ward_id, next_ward_id, room, next_room, status").eq("clinic_id", viewer.clinicId).in("patient_id", ids).neq("status", "discharged"),
     db().from("wards").select("id, name").eq("clinic_id", viewer.clinicId),
   ]);
   const name = (id: string | null) => rows(wards).find((w) => w.id === id)?.name ?? "";
-  return new Map(rows(stays).map((s) => [s.patient_id, s.status === "expected" ? `On the way to ${name(s.next_ward_id)}` : `${name(s.ward_id)}, room ${s.room}`]));
+  return new Map(rows(stays).map((s) => {
+    const coming = s.status === "expected";
+    return [s.patient_id, { ward: name(coming ? s.next_ward_id : s.ward_id), room: (coming ? s.next_room : s.room) ?? "", coming }];
+  }));
 }

@@ -7,9 +7,10 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { TicketCard } from "@/components/ticket";
 import { PageHead } from "@/components/ui";
 import { listWards } from "@/lib/admissions";
-import { shortDay } from "@/lib/format";
+import { clock, shortDay } from "@/lib/format";
 import { kitchenBoard } from "@/lib/meals";
 import { path } from "@/lib/mode";
+import { prepGroups } from "@/lib/prep";
 import { FEEDING_LABEL } from "@/lib/routine";
 import { pageMode, requireViewer } from "@/lib/session";
 
@@ -33,7 +34,7 @@ export default async function KitchenPage({ params, searchParams }: PageProps<"/
   return (
     <>
       <AutoRefresh />
-      <PageHead title="Kitchen" sub="Trays for the next 12 hours, soonest first. Updates by itself." />
+      <PageHead title="Kitchen" sub="Trays for the next 12 hours, by mealtime. Updates by itself." />
       <nav aria-label="Filter trays" className="mb-5 flex flex-wrap gap-2">
         {chip("All wards", link("", todo), !ward)}
         {wards.map((w) => chip(w.name, link(w.name, todo), ward === w.name))}
@@ -67,9 +68,15 @@ export default async function KitchenPage({ params, searchParams }: PageProps<"/
           <p className="mt-4 text-muted">No trays to make here right now.</p>
         </div>
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
-          {shown.map((t) => <li key={`${t.patientId}-${t.itemId}-${t.date}`}><TicketCard mode={mode} ticket={t} who="kitchen" /></li>)}
-        </ul>
+        prepGroups(shown).map((group) => (
+          <section key={group.key} className="mb-8">
+            <h2>{group.meal}, {clock(group.time)} <span className="text-small font-bold text-muted">{shortDay(group.date)}</span></h2>
+            <p className="mb-3 text-muted">{group.summary}</p>
+            <ul className="grid items-start gap-4 lg:grid-cols-2">
+              {group.tickets.map((t) => <li key={`${t.patientId}-${t.itemId}-${t.date}`}><TicketCard mode={mode} ticket={t} who="kitchen" /></li>)}
+            </ul>
+          </section>
+        ))
       )}
     </>
   );

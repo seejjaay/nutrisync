@@ -4,7 +4,6 @@ import { ActionForm, LinkButton } from "@/components/forms";
 import { Avatar, PageHead } from "@/components/ui";
 import { listWards } from "@/lib/admissions";
 import { listStaff } from "@/lib/people";
-import { ROLE_LABEL } from "@/lib/rules";
 import { pageMode, requireViewer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Team" };
@@ -33,37 +32,45 @@ export default async function TeamPage({ params }: PageProps<"/[mode]/team">) {
         </details>
       </section>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <ul className="grid gap-3">
-          {staff.map((s) => (
-            <li key={s.id} className="card grid gap-3">
-              <span className="flex items-center gap-4 leading-tight">
-                <Avatar look={s.role} size={56} />
-                <span className="min-w-0">
-                  <span className="block font-extrabold">{s.name}{s.id === viewer.accountId && " (you)"}</span>
-                  <span className="block text-small text-muted">{ROLE_LABEL[s.role]}{s.email && ` · ${s.email}`}</span>
-                </span>
-              </span>
-              {s.role === "nurse" && !!wards.length && (
-                <details>
-                  <summary className="btn btn-small">Station: {wards.find((w) => w.id === s.wardId)?.name ?? "none"}</summary>
-                  <div className="pt-3">
-                    <ActionForm action={setNurseWard.bind(null, mode, s.id)} submit="Save station">
-                      <label><span className="label">Ward</span>
-                        <select className="field" name="ward" defaultValue={s.wardId ?? ""}>
-                          <option value="">No ward station</option>
-                          {wards.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-                        </select>
-                      </label>
-                    </ActionForm>
-                  </div>
-                </details>
-              )}
-              {s.id !== viewer.accountId && (
-                <LinkButton action={createLink.bind(null, mode, s.id)} name={s.name} label={s.hasPassword ? "Reset password link" : "Sign-in link"} />
-              )}
-            </li>
-          ))}
-        </ul>
+        <div className="grid gap-5">
+          {([["doctor", "Doctors"], ["nurse", "Nurses"], ["dietitian", "Dietitians"], ["kitchen", "Kitchen"]] as const).map(([role, title]) => {
+            const members = staff.filter((s) => s.role === role);
+            return !!members.length && (
+              <section key={role} aria-label={title}>
+                <h2 className="mb-3">{title}</h2>
+                <ul className="card divide-y divide-line !px-4 !py-1">
+                  {members.map((s) => (
+                    <li key={s.id} className="flex flex-wrap items-center gap-3 py-3 [&>details[open]]:basis-full">
+                      <Avatar look={s.role} size={40} />
+                      <span className="min-w-40 flex-1 leading-tight">
+                        <span className="block font-extrabold">{s.name}{s.id === viewer.accountId && " (you)"}</span>
+                        {s.email && <span className="block break-all text-small text-muted">{s.email}</span>}
+                      </span>
+                      {s.role === "nurse" && !!wards.length && (
+                        <details>
+                          <summary className="btn btn-small">Station: {wards.find((w) => w.id === s.wardId)?.name ?? "none"}</summary>
+                          <div className="pt-3">
+                            <ActionForm action={setNurseWard.bind(null, mode, s.id)} submit="Save station">
+                              <label><span className="label">Ward</span>
+                                <select className="field" name="ward" defaultValue={s.wardId ?? ""}>
+                                  <option value="">No ward station</option>
+                                  {wards.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+                                </select>
+                              </label>
+                            </ActionForm>
+                          </div>
+                        </details>
+                      )}
+                      {s.id !== viewer.accountId && (
+                        <LinkButton action={createLink.bind(null, mode, s.id)} name={s.name} label={s.hasPassword ? "Reset password link" : "Sign-in link"} />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
 
         <details className="card">
           <summary className="btn btn-primary w-full">＋ Add staff</summary>

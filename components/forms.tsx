@@ -49,7 +49,7 @@ export function LinkButton({ action, label, name }: { action: () => Promise<Form
   const [pending, start] = useTransition();
   const ready = useReady();
   return (
-    <div className="grid gap-3">
+    <div className={state.link || state.error ? "grid w-full gap-3" : "grid gap-3"}>
       <button
         type="button"
         className="btn btn-small justify-self-start"

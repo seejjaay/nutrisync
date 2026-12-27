@@ -23,7 +23,7 @@ export default async function ConsultationsPage({ params }: PageProps<"/[mode]/c
   const family = viewer.role === "patient" || viewer.role === "caregiver";
   const dietitian = viewer.role === "dietitian";
   const [list, patients] = await Promise.all([listConsultations(viewer), family ? listPatients(viewer) : Promise.resolve([])]);
-  const open = list.filter((c) => c.status !== "closed");
+  const open = list.filter((c) => c.status !== "closed").sort((a, b) => Number(b.status === "requested") - Number(a.status === "requested"));
   const done = list.filter((c) => c.status === "closed");
 
   const card = (c: Consultation) => (
@@ -55,18 +55,10 @@ export default async function ConsultationsPage({ params }: PageProps<"/[mode]/c
       )}
       {c.status === "offered" && !family && <p className="text-small text-muted">Offered: {c.times.map(dateTime).join("; ")}</p>}
       {dietitian && c.status !== "closed" && (
-        <div className="grid gap-3 border-t border-line pt-3">
-          <details>
-            <summary className="btn btn-small">Write a reply</summary>
-            <div className="pt-3">
-              <ActionForm action={answerConsultation.bind(null, mode, c.id)} submit="Send reply">
-                <label><span className="label">Your answer</span><textarea className="field" name="reply" rows={3} maxLength={1000} required /></label>
-              </ActionForm>
-            </div>
-          </details>
+        <div className="flex flex-wrap items-start gap-2 border-t border-line pt-3 [&>details[open]]:basis-full">
           {c.status !== "booked" && (
             <details>
-              <summary className="btn btn-small">Offer times online</summary>
+              <summary className="btn btn-small btn-primary">Offer times online</summary>
               <div className="pt-3">
                 <ActionForm action={offerConsultation.bind(null, mode, c.id)} submit="Send times">
                   {[1, 2, 3].map((n) => <label key={n}><span className="label">Time {n}{n > 1 && " (optional)"}</span><input className="field" type="datetime-local" name="time" required={n === 1} /></label>)}
@@ -75,7 +67,15 @@ export default async function ConsultationsPage({ params }: PageProps<"/[mode]/c
               </div>
             </details>
           )}
-          <ActionButton action={closeConsultation.bind(null, mode, c.id)} label="Mark finished" className="btn btn-small" />
+          <details>
+            <summary className={`btn btn-small ${c.status === "booked" ? "btn-primary" : ""}`}>Write a reply</summary>
+            <div className="pt-3">
+              <ActionForm action={answerConsultation.bind(null, mode, c.id)} submit="Send reply">
+                <label><span className="label">Your answer</span><textarea className="field" name="reply" rows={3} maxLength={1000} required /></label>
+              </ActionForm>
+            </div>
+          </details>
+          <ActionButton action={closeConsultation.bind(null, mode, c.id)} label="Mark finished" className="btn btn-small btn-quiet" />
         </div>
       )}
     </li>

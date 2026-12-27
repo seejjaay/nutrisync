@@ -3,7 +3,7 @@ import { manilaDate, manilaTime } from "./age";
 import { isAdmitted } from "./admissions";
 import { audit } from "./audit";
 import { db, rows } from "./db";
-import { canSee, foodAllergiesOf } from "./people";
+import { canSee, foodAllergiesOf, visibleIds } from "./people";
 import { progressFor, snapshotOf, weekEnding, type Logged, type Progress, type Snapshot, type Version } from "./progress";
 import type { Food } from "./foods";
 import { allFoods } from "./own-foods";
@@ -358,4 +358,11 @@ export async function loadProgress(clinicId: string, patientIds: string[], at = 
 export async function getProgress(viewer: Viewer, patientId: string): Promise<Progress | null> {
   if (!(await canSee(viewer, patientId))) return null;
   return (await loadProgress(viewer.clinicId, [patientId])).get(patientId)!;
+}
+
+/** Which of the patients this person looks after have a plan in force. */
+export async function publishedIds(viewer: Viewer): Promise<Set<string>> {
+  const ids = await visibleIds(viewer);
+  if (!ids.length) return new Set();
+  return new Set(rows(await db().from("routine_versions").select("patient_id").eq("clinic_id", viewer.clinicId).in("patient_id", ids)).map((r) => r.patient_id));
 }
