@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { KindIcon, Plate, Ring, type Glyph } from "@/components/art";
 import { MarkButton } from "@/components/day";
 import { PatientSwitcher } from "@/components/switcher";
+import { Unavailable } from "@/components/unavailable";
 import { Allergies, Avatar } from "@/components/ui";
 import { clock, firstName, greeting, todayLabel } from "@/lib/format";
 import { getPatient, listPatients } from "@/lib/people";
@@ -53,7 +54,12 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/[m
             {entry.note && <p className="text-small text-muted">{entry.note}</p>}
           </div>
         </div>
-        <div className="mt-3 flex justify-end">
+        <div className="mt-3 flex flex-wrap items-start justify-end gap-2">
+          {!entry.done && (
+            <Unavailable mode={mode} patientId={patient.id} itemId={entry.itemId} time={entry.time} name={entry.title}
+              foods={entry.kind === "meal" ? entry.foods : null} alternative={entry.alternative}
+              usingAlternative={entry.usingAlternative} reported={entry.reported} />
+          )}
           <MarkButton mode={mode} patientId={patient.id} itemId={entry.itemId} time={entry.time} done={entry.done}
             label={entry.kind === "meal" ? "Eaten" : "Taken"} name={entry.title} />
         </div>
@@ -115,7 +121,9 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/[m
                         {!!a.taken.length && <p className="mt-1 text-small font-bold">Taken today at {a.taken.map(clock).join(", ")}</p>}
                       </div>
                     </div>
-                    <div className="mt-3 flex justify-end">
+                    <div className="mt-3 flex flex-wrap items-start justify-end gap-2">
+                      <Unavailable mode={mode} patientId={patient.id} itemId={a.itemId} time="needed" name={a.title}
+                        foods={null} alternative={a.alternative} usingAlternative={a.usingAlternative} reported={a.reported} />
                       <MarkButton mode={mode} patientId={patient.id} itemId={a.itemId} time="now" done={false} label="Taken just now" name={a.title} />
                     </div>
                   </li>

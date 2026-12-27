@@ -8,7 +8,7 @@ import type { Patient, PatientDetail, Person, Result, Role, Viewer } from "./typ
 const NOT_ALLOWED = { ok: false as const, error: "You don't have access to do that." };
 
 /** The patients this person may see. Every other patient lookup goes through this list. */
-async function visibleIds(viewer: Viewer): Promise<string[]> {
+export async function visibleIds(viewer: Viewer): Promise<string[]> {
   if (viewer.role === "patient") return [viewer.accountId];
   const [table, column] = viewer.role === "caregiver" ? ["caregivers", "caregiver_id"] : ["care_team", "staff_id"];
   return rows(await db().from(table).select("patient_id").eq("clinic_id", viewer.clinicId).eq(column, viewer.accountId))

@@ -4,6 +4,7 @@ import { addPatient } from "@/app/actions";
 import { ActionForm } from "@/components/forms";
 import { Allergies, Avatar, PageHead } from "@/components/ui";
 import { manilaDate } from "@/lib/age";
+import { listAlerts } from "@/lib/alerts";
 import { path } from "@/lib/mode";
 import { listPatients } from "@/lib/people";
 import { pageMode, requireViewer } from "@/lib/session";
@@ -13,7 +14,13 @@ export const metadata: Metadata = { title: "Patients" };
 export default async function PatientsPage({ params }: PageProps<"/[mode]/patients">) {
   const mode = await pageMode(params);
   const viewer = await requireViewer(mode, ["doctor", "nurse"]);
-  const patients = await listPatients(viewer);
+  const [everyone, alerts] = await Promise.all([listPatients(viewer), listAlerts(viewer)]);
+  const waiting = (id: string) => ({
+    reports: alerts.reports.filter((r) => r.patientId === id).length,
+    missed: alerts.missed.filter((m) => m.patientId === id).length,
+  });
+  const weight = (id: string) => waiting(id).reports * 100 + waiting(id).missed;
+  const patients = [...everyone].sort((a, b) => weight(b.id) - weight(a.id));
 
   return (
     <>
@@ -29,6 +36,12 @@ export default async function PatientsPage({ params }: PageProps<"/[mode]/patien
                     <span className="block font-extrabold">{p.name}</span>
                     <span className="mb-2 block text-small text-muted">{p.age} years old</span>
                     <Allergies food={p.foodAllergies} medicine={p.medicineAllergies} />
+                    {weight(p.id) > 0 && (
+                      <span className="mt-2 flex flex-wrap gap-2">
+                        {!!waiting(p.id).reports && <span className="chip chip-now">{waiting(p.id).reports} not available</span>}
+                        {!!waiting(p.id).missed && <span className="chip">{waiting(p.id).missed} not marked</span>}
+                      </span>
+                    )}
                   </span>
                   <span aria-hidden="true" className="text-lead text-rose">›</span>
                 </Link>

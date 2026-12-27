@@ -12,6 +12,8 @@ const ICONS = {
   today: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4",
   routine: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 11a3 3 0 1 0 0-6M17 14c2.4.5 4 2.6 4 6",
+  progress: "M5 20v-8M12 20V5M19 20v-5M3 20h18",
+  alerts: "M6 17v-6a6 6 0 1 1 12 0v6l2 2H4ZM10 21h4",
   team: "M9 4H6v17h12V4h-3M9 3h6v3H9zM12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 17c.6-2.4 5.4-2.4 6 0",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 21c0-4 3-6 7-6s7 2 7 6",
 };
@@ -19,10 +21,10 @@ const ICONS = {
 type Item = { to: string; label: string; icon: keyof typeof ICONS };
 
 const HOME_ITEMS: Record<Role, Item[]> = {
-  doctor: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/team", label: "Team", icon: "team" }],
-  nurse: [{ to: "/patients", label: "Patients", icon: "people" }],
-  patient: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "My routine", icon: "routine" }],
-  caregiver: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "Routine", icon: "routine" }],
+  doctor: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/team", label: "Team", icon: "team" }],
+  nurse: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }],
+  patient: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "My routine", icon: "routine" }, { to: "/progress", label: "Progress", icon: "progress" }],
+  caregiver: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "Routine", icon: "routine" }, { to: "/progress", label: "Progress", icon: "progress" }],
 };
 
 const Icon = ({ name }: { name: keyof typeof ICONS }) => (
@@ -31,7 +33,7 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => (
   </svg>
 );
 
-export function Shell({ mode, name, role, look, children }: { mode: Mode; name: string; role: Role; look: Look; children: React.ReactNode }) {
+export function Shell({ mode, name, role, look, alerts, children }: { mode: Mode; name: string; role: Role; look: Look; alerts: number; children: React.ReactNode }) {
   const here = withoutMode(usePathname());
   const items: Item[] = [...HOME_ITEMS[role], { to: "/account", label: "Account", icon: "user" }];
 
@@ -42,12 +44,18 @@ export function Shell({ mode, name, role, look, children }: { mode: Mode; name: 
         key={item.to}
         href={path(mode, item.to)}
         aria-current={active ? "page" : undefined}
-        className={`flex items-center rounded-2xl font-extrabold no-underline ${stacked ? "flex-1 flex-col gap-0.5 py-2 text-small" : "gap-3 px-4 py-3"} ${
+        className={`relative flex items-center rounded-2xl font-extrabold no-underline ${stacked ? "flex-1 flex-col gap-0.5 py-2 text-small" : "gap-3 px-4 py-3"} ${
           active ? "bg-tint text-berry" : "text-muted hover:bg-tint/60"
         }`}
       >
         <Icon name={item.icon} />
         {item.label}
+        {item.to === "/alerts" && alerts > 0 && (
+          <span className={`chip chip-now !px-2 ${stacked ? "absolute left-1/2 top-0 ml-1" : "ml-auto"}`}>
+            {alerts}
+            <span className="sr-only"> new</span>
+          </span>
+        )}
       </Link>
     );
   };

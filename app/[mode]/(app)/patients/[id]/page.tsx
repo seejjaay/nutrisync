@@ -58,9 +58,12 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
             </>
           )}
         </div>
-        <Link href={path(mode, `/patients/${patient.id}/routine`)} className="btn">
-          {editor?.published ? "Edit routine" : `Set up ${firstName(patient.name)}’s routine`}
-        </Link>
+        <span className="flex flex-wrap gap-2">
+          {editor?.published && <Link href={path(mode, `/patients/${patient.id}/progress`)} className="btn">View progress</Link>}
+          <Link href={path(mode, `/patients/${patient.id}/routine`)} className="btn">
+            {editor?.published ? "Edit routine" : `Set up ${firstName(patient.name)}’s routine`}
+          </Link>
+        </span>
       </section>
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="grid gap-5">

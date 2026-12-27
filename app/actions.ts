@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
+import * as alerts from "@/lib/alerts";
 import * as auth from "@/lib/auth";
 import { demoEnabled, isMode, path, type Mode } from "@/lib/mode";
 import * as people from "@/lib/people";
@@ -123,6 +124,27 @@ export async function markDone(mode: Mode, patientId: string, itemId: string, ti
 export async function unmarkDone(mode: Mode, patientId: string, itemId: string, time: string): Promise<FormState> {
   const viewer = await requireViewer(mode);
   const result = await routines.unmark(viewer, String(patientId), String(itemId), String(time));
+  revalidatePath("/", "layout");
+  return result.ok ? { ok: true } : { error: result.error };
+}
+
+export async function reportUnavailable(mode: Mode, patientId: string, itemId: string, time: string, foodId: string, choice: string | null): Promise<FormState> {
+  const viewer = await requireViewer(mode);
+  const result = await routines.report(viewer, String(patientId), String(itemId), String(time), String(foodId), choice === null ? null : String(choice));
+  revalidatePath("/", "layout");
+  return result.ok ? { ok: true } : { error: result.error };
+}
+
+export async function takeBackReport(mode: Mode, patientId: string, itemId: string, time: string, foodId: string): Promise<FormState> {
+  const viewer = await requireViewer(mode);
+  const result = await routines.unreport(viewer, String(patientId), String(itemId), String(time), String(foodId));
+  revalidatePath("/", "layout");
+  return result.ok ? { ok: true } : { error: result.error };
+}
+
+export async function markReportSeen(mode: Mode, reportId: number): Promise<FormState> {
+  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
+  const result = await alerts.markSeen(viewer, Number(reportId));
   revalidatePath("/", "layout");
   return result.ok ? { ok: true } : { error: result.error };
 }

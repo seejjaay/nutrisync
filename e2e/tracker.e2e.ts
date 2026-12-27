@@ -1,24 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
+import { expect, test } from "@playwright/test";
+import { enterAs, removeOwnDemoCopy } from "./demo";
 
-process.loadEnvFile(".env.local");
-const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } });
-
-// Each test makes its own demo copy, and removes it afterwards.
-async function enterAs(page: Page, name: RegExp) {
-  await page.goto("/demo");
-  await page.getByRole("button", { name }).click();
-  await expect(page).toHaveURL(/\/demo\/(patients|today)$/);
-}
-test.afterEach(async ({ context }) => {
-  const token = (await context.cookies()).find((c) => c.name === "ns_demo_session")?.value;
-  if (!token) return;
-  const { createHash } = await import("node:crypto");
-  const { data } = await db.from("sessions").select("accounts(clinic_id)")
-    .eq("token_hash", createHash("sha256").update(token).digest("hex")).maybeSingle();
-  const clinic = (data?.accounts as unknown as { clinic_id: string } | undefined)?.clinic_id;
-  if (clinic) await db.from("clinics").delete().eq("id", clinic).eq("kind", "demo");
-});
+removeOwnDemoCopy();
 
 test("a nurse publishes a change, and the patient sees it and marks it done", async ({ page }) => {
   await enterAs(page, /Carla Mendoza/);

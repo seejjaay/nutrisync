@@ -18,3 +18,7 @@ export function clock(time: string) {
 
 export const dateTime = (iso: string) =>
   new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+
+/** "2026-12-27" as "Sun, Dec 27". */
+export const shortDay = (date: string) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(`${date}T00:00:00Z`));

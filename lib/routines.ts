@@ -3,8 +3,10 @@ import { manilaDate, manilaTime } from "./age";
 import { audit } from "./audit";
 import { db, rows } from "./db";
 import { canSee, foodAllergiesOf } from "./people";
+import { progressFor, snapshotOf, weekEnding, type Logged, type Progress, type Snapshot, type Version } from "./progress";
+import { swapsFor } from "./swaps";
 import {
-  asNeededOn, cleanRoutine, dueOn, emptyRoutine, itemDetail, itemTitle, type Routine,
+  asNeededOn, cleanRoutine, dueOn, emptyRoutine, foodById, type FoodEntry, type Item, type MedicineItem, type Routine,
 } from "./routine";
 import { isStaff } from "./rules";
 import type { Result, Viewer } from "./types";
@@ -22,6 +24,17 @@ export type Editor = {
   unpublished: boolean;
 };
 
+export type Alternative = NonNullable<MedicineItem["alternative"]>;
+
+export type MealFood = {
+  foodId: string;
+  name: string;
+  swap: { foodId: string; name: string } | null;
+  reported: boolean;
+  /** What may be eaten instead if this one isn't available. */
+  options: { foodId: string; name: string; portion: string }[];
+};
+
 export type Entry = {
   itemId: string;
   time: string;
@@ -31,6 +44,12 @@ export type Entry = {
   note: string;
   done: boolean;
   markedBy: string;
+  /** Someone said part of this couldn't be had. */
+  reported: boolean;
+  foods: MealFood[];
+  alternative: Alternative | null;
+  /** The approved alternative is being used today. */
+  usingAlternative: boolean;
 };
 
 export type Day = {
@@ -39,8 +58,29 @@ export type Day = {
   now: string;
   published: boolean;
   entries: Entry[];
-  asNeeded: { itemId: string; title: string; detail: string; note: string; taken: string[] }[];
+  asNeeded: { itemId: string; title: string; detail: string; note: string; taken: string[]; reported: boolean; alternative: Alternative | null; usingAlternative: boolean }[];
 };
+
+/** Reports about when-needed medicines have no time of their own. */
+const NEEDED = "needed";
+
+type ReportRow = { item_id: string; due_time: string; food_id: string; swap: { foodId?: string; name: string; strength?: string; amount?: string } | null };
+type LogRow = { item_id: string; due_time: string; marked_by_name: string; snapshot: Snapshot };
+
+/** The item as it stands today, with any swaps the patient chose. */
+function withSwaps(item: Item, reports: ReportRow[]): Item {
+  if (item.kind === "meal") {
+    return {
+      ...item,
+      foods: item.foods.map((entry) => {
+        const swap = reports.find((r) => r.food_id === entry.foodId)?.swap?.foodId;
+        return swap && foodById(swap) ? { ...entry, foodId: swap } : entry;
+      }),
+    };
+  }
+  const swap = reports.find((r) => r.food_id === "")?.swap;
+  return swap ? { ...item, name: swap.name, strength: swap.strength ?? "", amount: swap.amount ?? item.amount } : item;
+}
 
 const latest = async (viewer: Viewer, patientId: string): Promise<Published | null> => {
   const [row] = rows(await db().from("routine_versions").select("content, version, published_by_name, published_at")
@@ -102,53 +142,102 @@ export async function saveRoutine(
   return { ok: true, revision: saved.revision, version: saved.version };
 }
 
-type LogRow = { item_id: string; due_time: string; marked_by_name: string; snapshot: Omit<Entry, "done" | "markedBy" | "itemId" | "time"> };
-
 export async function getDay(viewer: Viewer, patientId: string, at = new Date()): Promise<Day | null> {
   if (!(await canSee(viewer, patientId))) return null;
   const date = manilaDate(at);
-  const [published, logged] = await Promise.all([
+  const [published, logged, reported, allergies] = await Promise.all([
     latest(viewer, patientId),
     db().from("logs").select("item_id, due_time, marked_by_name, snapshot")
       .eq("clinic_id", viewer.clinicId).eq("patient_id", patientId).eq("due_date", date).order("due_time"),
+    db().from("reports").select("item_id, due_time, food_id, swap")
+      .eq("clinic_id", viewer.clinicId).eq("patient_id", patientId).eq("due_date", date),
+    foodAllergiesOf(viewer, patientId),
   ]);
   const logs = rows(logged) as unknown as LogRow[];
+  const reports = rows(reported) as unknown as ReportRow[];
   const routine = published?.routine ?? emptyRoutine();
-  const find = (itemId: string, time: string) => logs.find((l) => l.item_id === itemId && l.due_time === time);
-  const snapshot = (item: Routine["items"][number]) => ({ kind: item.kind, title: itemTitle(item), detail: itemDetail(item), note: item.note });
-
-  const entries: Entry[] = dueOn(routine, date).map(({ item, time }) => {
-    const log = find(item.id, time);
-    return { itemId: item.id, time, ...(log?.snapshot ?? snapshot(item)), done: !!log, markedBy: log?.marked_by_name ?? "" };
+  const due = dueOn(routine, date);
+  const about = (itemId: string, time: string) => reports.filter((r) => r.item_id === itemId && r.due_time === time);
+  // Every food planned today, swaps included: what a new swap has to fit around.
+  const planned: FoodEntry[] = due.flatMap(({ item, time }) => {
+    const now = withSwaps(item, about(item.id, time));
+    return now.kind === "meal" ? now.foods : [];
   });
-  const asNeeded = asNeededOn(routine, date).map((item) => ({
-    itemId: item.id, title: itemTitle(item), detail: itemDetail(item), note: item.note,
-    taken: logs.filter((l) => l.item_id === item.id).map((l) => l.due_time),
-  }));
+
+  const mealFoods = (item: Item, time: string): MealFood[] => {
+    if (item.kind !== "meal") return [];
+    const mine = about(item.id, time);
+    const current = (withSwaps(item, mine) as typeof item).foods;
+    return item.foods.map((original, i) => {
+      const chosen = current[i].foodId === original.foodId ? null : current[i].foodId;
+      const options = swapsFor({ target: current[i], meal: [...current, original], day: planned, targets: routine.targets, allergies });
+      return {
+        foodId: original.foodId,
+        name: foodById(original.foodId)?.name ?? "Unknown food",
+        swap: chosen ? { foodId: chosen, name: foodById(chosen)!.name } : null,
+        reported: mine.some((r) => r.food_id === original.foodId),
+        options: options.map((f) => ({ foodId: f.id, name: f.name, portion: f.portion })),
+      };
+    });
+  };
+
+  const entries: Entry[] = due.map(({ item, time }) => {
+    const log = logs.find((l) => l.item_id === item.id && l.due_time === time);
+    const mine = about(item.id, time);
+    const { kind, title, detail, note } = log?.snapshot ?? snapshotOf(withSwaps(item, mine));
+    return {
+      itemId: item.id, time, kind, title, detail, note,
+      done: !!log, markedBy: log?.marked_by_name ?? "", reported: mine.length > 0,
+      foods: mealFoods(item, time), alternative: item.kind === "medicine" ? item.alternative : null,
+      usingAlternative: item.kind === "medicine" && mine.some((r) => !!r.swap),
+    };
+  });
+  const asNeeded = asNeededOn(routine, date).map((item) => {
+    const mine = about(item.id, NEEDED);
+    const { title, detail, note } = snapshotOf(withSwaps(item, mine));
+    return {
+      itemId: item.id, title, detail, note, reported: mine.length > 0, alternative: item.alternative, usingAlternative: mine.some((r) => !!r.swap),
+      taken: logs.filter((l) => l.item_id === item.id).map((l) => l.due_time),
+    };
+  });
   // Things done earlier today stay, even if a newer routine no longer lists them.
   for (const log of logs) {
     if (entries.some((e) => e.itemId === log.item_id && e.time === log.due_time)) continue;
     if (asNeeded.some((a) => a.itemId === log.item_id)) continue;
-    entries.push({ itemId: log.item_id, time: log.due_time, ...log.snapshot, done: true, markedBy: log.marked_by_name });
+    const { kind, title, detail, note } = log.snapshot;
+    entries.push({ itemId: log.item_id, time: log.due_time, kind, title, detail, note, done: true, markedBy: log.marked_by_name, reported: false, foods: [], alternative: null, usingAlternative: false });
   }
   entries.sort((a, b) => a.time.localeCompare(b.time) || a.title.localeCompare(b.title));
   return { date, now: manilaTime(at), published: !!published, entries, asNeeded };
 }
 
 const NOT_DUE = { ok: false as const, error: "That isn't on today's routine any more. Reload the page." };
+const NO_ACCESS = { ok: false as const, error: "You don't have access to do that." };
+
+/** The item on today's routine that something is being said about. */
+async function todays(viewer: Viewer, patientId: string, itemId: string, time: string) {
+  const day = await getDay(viewer, patientId);
+  if (!day) return null;
+  const published = await latest(viewer, patientId);
+  const item = published?.routine.items.find((i) => i.id === itemId);
+  const entry = day.entries.find((e) => e.itemId === itemId && e.time === time);
+  const needed = time === NEEDED || time === "now" ? day.asNeeded.find((a) => a.itemId === itemId) : undefined;
+  return { day, item, entry, needed };
+}
 
 /** Records that an item was eaten or taken today. `time` "now" is for when-needed medicines. */
 export async function mark(viewer: Viewer, patientId: string, itemId: string, time: string): Promise<Result> {
-  const day = await getDay(viewer, patientId);
-  if (!day) return { ok: false, error: "You don't have access to do that." };
-  const extra = time === "now" ? day.asNeeded.find((a) => a.itemId === itemId) : undefined;
-  const entry = extra ?? day.entries.find((e) => e.itemId === itemId && e.time === time);
-  if (!entry) return NOT_DUE;
-  const { title, detail, note } = entry;
-  const kind = "kind" in entry ? entry.kind : "medicine";
+  const found = await todays(viewer, patientId, itemId, time);
+  if (!found) return NO_ACCESS;
+  const { day, item, entry, needed } = found;
+  const target = time === "now" ? needed : entry;
+  if (!target || !item) return NOT_DUE;
+  const slot = time === "now" ? NEEDED : time;
+  const swaps = rows(await db().from("reports").select("item_id, due_time, food_id, swap")
+    .eq("patient_id", patientId).eq("item_id", itemId).eq("due_date", day.date).eq("due_time", slot)) as unknown as ReportRow[];
   const { error } = await db().from("logs").insert({
     patient_id: patientId, clinic_id: viewer.clinicId, item_id: itemId, due_date: day.date,
-    due_time: extra ? day.now : time, status: "done", snapshot: { kind, title, detail, note },
+    due_time: time === "now" ? day.now : time, status: "done", snapshot: snapshotOf(withSwaps(item, swaps)),
     marked_by: viewer.accountId, marked_by_name: viewer.name,
   });
   // Tapping twice is not an error.
@@ -158,9 +247,88 @@ export async function mark(viewer: Viewer, patientId: string, itemId: string, ti
 
 /** Takes back a mark made today. Earlier days can't be changed. */
 export async function unmark(viewer: Viewer, patientId: string, itemId: string, time: string): Promise<Result> {
-  if (!(await canSee(viewer, patientId))) return { ok: false, error: "You don't have access to do that." };
+  if (!(await canSee(viewer, patientId))) return NO_ACCESS;
   rows(await db().from("logs").delete()
     .eq("clinic_id", viewer.clinicId).eq("patient_id", patientId).eq("item_id", itemId)
     .eq("due_date", manilaDate()).eq("due_time", time));
   return { ok: true };
+}
+
+/**
+ * Says something couldn't be had, and tells the care team. `foodId` names the food in a meal ("" for a
+ * medicine). `choice` is one of the offered swaps, "alternative" for the approved medicine, or null.
+ */
+export async function report(
+  viewer: Viewer, patientId: string, itemId: string, time: string, foodId: string, choice: string | null,
+): Promise<Result> {
+  const found = await todays(viewer, patientId, itemId, time);
+  if (!found) return NO_ACCESS;
+  const { day, item, entry, needed } = found;
+  if (!item || (time === NEEDED ? !needed : !entry)) return NOT_DUE;
+  if (entry?.done) return { ok: false, error: "That is already marked done. Undo it first." };
+
+  let wanted: string;
+  let swap: ReportRow["swap"] = null;
+  if (item.kind === "meal") {
+    const food = entry!.foods.find((f) => f.foodId === foodId);
+    if (!food) return NOT_DUE;
+    wanted = food.name;
+    if (choice !== null) {
+      const option = food.options.find((o) => o.foodId === choice);
+      if (!option) return { ok: false, error: "That swap no longer fits. Reload the page and pick again." };
+      swap = { foodId: option.foodId, name: option.name };
+    }
+  } else {
+    if (foodId !== "") return NOT_DUE;
+    wanted = snapshotOf(item).title;
+    if (choice !== null) {
+      if (choice !== "alternative" || !item.alternative) return { ok: false, error: "No alternative has been approved for this medicine." };
+      swap = item.alternative;
+    }
+  }
+
+  rows(await db().from("reports").upsert({
+    patient_id: patientId, clinic_id: viewer.clinicId, item_id: itemId, due_date: day.date, due_time: time,
+    food_id: foodId, kind: item.kind === "meal" ? "food" : "medicine", wanted, swap,
+    created_by: viewer.accountId, created_by_name: viewer.name, created_at: new Date().toISOString(),
+    seen_at: null, seen_by_name: null,
+  }, { onConflict: "patient_id,item_id,due_date,due_time,food_id" }));
+  await audit(viewer, "reported unavailable", patientId, wanted);
+  return { ok: true };
+}
+
+/** "I found it after all": takes back a report made today. */
+export async function unreport(viewer: Viewer, patientId: string, itemId: string, time: string, foodId: string): Promise<Result> {
+  if (!(await canSee(viewer, patientId))) return NO_ACCESS;
+  rows(await db().from("reports").delete()
+    .eq("clinic_id", viewer.clinicId).eq("patient_id", patientId).eq("item_id", itemId)
+    .eq("due_date", manilaDate()).eq("due_time", time).eq("food_id", foodId));
+  return { ok: true };
+}
+
+/** The last seven days for several patients at once. Callers must already have checked who may see them. */
+export async function loadProgress(clinicId: string, patientIds: string[], at = new Date()): Promise<Map<string, Progress>> {
+  if (!patientIds.length) return new Map();
+  const today = manilaDate(at);
+  const from = weekEnding(today)[0];
+  const [versionRows, logRows, reportRows] = await Promise.all([
+    db().from("routine_versions").select("patient_id, content, published_at").eq("clinic_id", clinicId).in("patient_id", patientIds).order("version"),
+    db().from("logs").select("patient_id, item_id, due_date, due_time, snapshot").eq("clinic_id", clinicId).in("patient_id", patientIds).gte("due_date", from),
+    db().from("reports").select("patient_id, item_id, due_date, due_time").eq("clinic_id", clinicId).in("patient_id", patientIds).gte("due_date", from).is("swap", null),
+  ]);
+  const versions = rows(versionRows);
+  const logs = rows(logRows);
+  const reports = rows(reportRows);
+  return new Map(patientIds.map((id) => [id, progressFor({
+    today,
+    now: manilaTime(at),
+    versions: versions.filter((v) => v.patient_id === id).map((v): Version => ({ routine: v.content as Routine, publishedAt: v.published_at })),
+    logs: logs.filter((l) => l.patient_id === id).map((l): Logged => ({ itemId: l.item_id, date: l.due_date, time: l.due_time, snapshot: l.snapshot as Snapshot })),
+    unavailable: reports.filter((r) => r.patient_id === id).map((r) => ({ itemId: r.item_id, date: r.due_date, time: r.due_time })),
+  })]));
+}
+
+export async function getProgress(viewer: Viewer, patientId: string): Promise<Progress | null> {
+  if (!(await canSee(viewer, patientId))) return null;
+  return (await loadProgress(viewer.clinicId, [patientId])).get(patientId)!;
 }

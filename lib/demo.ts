@@ -1,6 +1,7 @@
 import "server-only";
 import { manilaDate } from "./age";
 import { db, rows } from "./db";
+import { seedHistory } from "./demo-history";
 import { sampleRoutines } from "./demo-routines";
 import type { Role } from "./types";
 
@@ -51,7 +52,7 @@ export async function seedDemo(): Promise<string> {
     { patient_id: id("miko"), caregiver_id: id("ramon"), clinic_id, relation: "Father" },
   ]));
   // Published a week ago, so there is history to look back on.
-  const published_at = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const published_at = new Date(`${manilaDate(new Date(Date.now() - 7 * 86_400_000))}T00:00:00+08:00`).toISOString();
   const by = DEMO_PEOPLE[0].name;
   const sample = sampleRoutines(manilaDate(new Date(published_at)), by);
   const routines = (["rosa", "miko"] as const).map((persona) => ({
@@ -61,5 +62,10 @@ export async function seedDemo(): Promise<string> {
   rows(await db().from("routine_versions").insert(
     routines.map((r) => ({ ...r, version: 1, published_by: id("dr-reyes"), published_by_name: by, published_at })),
   ));
+  const marker = (persona: string) => ({ id: id(persona), name: DEMO_PEOPLE.find((p) => p.persona === persona)!.name });
+  await seedHistory(clinic_id, {
+    rosa: { patientId: id("rosa"), routine: sample.rosa, markers: [marker("rosa"), marker("liza")] },
+    miko: { patientId: id("miko"), routine: sample.miko, markers: [marker("ramon")] },
+  });
   return clinic_id;
 }
