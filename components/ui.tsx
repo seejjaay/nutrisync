@@ -1,4 +1,4 @@
-import { initials } from "@/lib/format";
+import { Character, type Look } from "./characters";
 
 export function Logo({ size = 32 }: { size?: number }) {
   return (
@@ -10,13 +10,8 @@ export function Logo({ size = 32 }: { size?: number }) {
   );
 }
 
-export function Avatar({ name }: { name: string }) {
-  return (
-    <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-tint font-extrabold text-berry">
-      {initials(name)}
-    </span>
-  );
-}
+/** The default picture for someone: a little character for their role. */
+export const Avatar = ({ look, size }: { look: Look; size?: number }) => <Character look={look} size={size} />;
 
 export function PageHead({ title, sub, back }: { title: string; sub?: React.ReactNode; back?: React.ReactNode }) {
   return (

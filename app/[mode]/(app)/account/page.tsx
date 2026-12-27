@@ -17,7 +17,7 @@ export default async function AccountPage({ params }: PageProps<"/[mode]/account
       <PageHead title="Account" />
       <div className="grid max-w-xl gap-5">
         <section className="card flex items-center gap-4">
-          <Avatar name={viewer.name} />
+          <Avatar look={viewer.child ? "child" : viewer.role} size={72} />
           <p className="min-w-0 leading-tight">
             <span className="block font-extrabold">{viewer.name}</span>
             <span className="block text-small text-muted">{ROLE_LABEL[viewer.role]}{viewer.email && ` · ${viewer.email}`}</span>

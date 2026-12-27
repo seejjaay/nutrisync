@@ -18,7 +18,8 @@ async function visibleIds(viewer: Viewer): Promise<string[]> {
 export const canSee = async (viewer: Viewer, patientId: string) => (await visibleIds(viewer)).includes(patientId);
 
 type AccountRow = { id: string; name: string; role: Role; email: string | null; password_hash: string | null };
-const person = (a: AccountRow): Person => ({ id: a.id, name: a.name, role: a.role, email: a.email, hasPassword: !!a.password_hash });
+// Staff and caregivers are adults; patients get their age from their own record.
+const person = (a: AccountRow): Person => ({ id: a.id, name: a.name, role: a.role, email: a.email, hasPassword: !!a.password_hash, child: false });
 
 async function accountsById(viewer: Viewer, ids: string[]): Promise<Person[]> {
   if (!ids.length) return [];
@@ -147,4 +148,9 @@ export async function addToCareTeam(viewer: Viewer, patientId: string, staffId: 
   rows(await db().from("care_team").upsert({ patient_id: patientId, staff_id: staffId, clinic_id: viewer.clinicId }));
   await audit(viewer, "care team changed", patientId);
   return { ok: true };
+}
+
+export async function foodAllergiesOf(viewer: Viewer, patientId: string): Promise<string[]> {
+  const [record] = rows(await db().from("patients").select("food_allergies").eq("clinic_id", viewer.clinicId).eq("id", patientId));
+  return record?.food_allergies ?? [];
 }

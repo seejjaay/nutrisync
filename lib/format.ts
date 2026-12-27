@@ -10,5 +10,11 @@ export function greeting(now = new Date()) {
 
 export const firstName = (name: string) => name.split(" ")[0];
 
-export const initials = (name: string) =>
-  name.replace(/^Dr\.?\s+/, "").replace(/,.*$/, "").split(" ").filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+/** "07:30" as "7:30 AM". */
+export function clock(time: string) {
+  const hour = Number(time.slice(0, 2));
+  return `${hour % 12 || 12}:${time.slice(3, 5)} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+export const dateTime = (iso: string) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));

@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import * as auth from "@/lib/auth";
 import { demoEnabled, isMode, path, type Mode } from "@/lib/mode";
 import * as people from "@/lib/people";
+import * as routines from "@/lib/routines";
 import { HOME } from "@/lib/rules";
 import { clearSession, origin, readToken, requireViewer, setSession, signInPath } from "@/lib/session";
 
@@ -103,4 +104,25 @@ export async function addStaff(mode: Mode, form: FormData): Promise<FormState> {
   const role = text(form, "role") === "doctor" ? "doctor" : "nurse";
   const result = await people.addStaff(viewer, { name: text(form, "name"), email: text(form, "email"), role });
   return result.ok ? done(`${text(form, "name").trim()} added`) : { error: result.error };
+}
+
+export async function saveRoutine(mode: Mode, patientId: string, revision: number, routine: unknown, publish: boolean) {
+  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
+  const result = await routines.saveRoutine(viewer, String(patientId), revision, routine, publish === true);
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+export async function markDone(mode: Mode, patientId: string, itemId: string, time: string): Promise<FormState> {
+  const viewer = await requireViewer(mode);
+  const result = await routines.mark(viewer, String(patientId), String(itemId), String(time));
+  revalidatePath("/", "layout");
+  return result.ok ? { ok: true } : { error: result.error };
+}
+
+export async function unmarkDone(mode: Mode, patientId: string, itemId: string, time: string): Promise<FormState> {
+  const viewer = await requireViewer(mode);
+  const result = await routines.unmark(viewer, String(patientId), String(itemId), String(time));
+  revalidatePath("/", "layout");
+  return result.ok ? { ok: true } : { error: result.error };
 }

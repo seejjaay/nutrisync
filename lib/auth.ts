@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { isAdult } from "./age";
 import { audit } from "./audit";
 import { db, rows } from "./db";
 import { DEMO_PEOPLE, seedDemo } from "./demo";
@@ -46,19 +47,23 @@ export async function endSession(token: string | undefined) {
   if (token) rows(await db().from("sessions").delete().eq("token_hash", hash(token)));
 }
 
-type AccountRow = { id: string; clinic_id: string; kind: Mode; role: Role; name: string; email: string | null };
+type AccountRow = {
+  id: string; clinic_id: string; kind: Mode; role: Role; name: string; email: string | null;
+  patients: { birth_date: string } | { birth_date: string }[] | null;
+};
 
 /** The signed-in person, or null. A session only counts in the mode its account belongs to. */
 export async function viewerFromToken(mode: Mode, token: string | undefined): Promise<Viewer | null> {
   if (!token || (mode === "demo" && !demoEnabled())) return null;
   const { data, error } = await db().from("sessions")
-    .select("expires_at, accounts(id, clinic_id, kind, role, name, email)")
+    .select("expires_at, accounts(id, clinic_id, kind, role, name, email, patients(birth_date))")
     .eq("token_hash", hash(token)).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data || new Date(data.expires_at) <= new Date()) return null;
   const a = data.accounts as unknown as AccountRow | null;
   if (!a || a.kind !== mode) return null;
-  return { accountId: a.id, clinicId: a.clinic_id, kind: a.kind, role: a.role, name: a.name, email: a.email };
+  const born = [a.patients].flat()[0]?.birth_date;
+  return { accountId: a.id, clinicId: a.clinic_id, kind: a.kind, role: a.role, name: a.name, email: a.email, child: !!born && !isAdult(born) };
 }
 
 export const attemptKey = (email: string) => hash(`signin:${email.trim().toLowerCase()}`);
@@ -176,9 +181,12 @@ export async function acceptInvite(mode: Mode, token: string, password: string |
 }
 
 /** Who the demo picker offers: everyone in the visitor's own copy, or the sample people before they have one. */
-export async function demoAccounts(currentToken?: string): Promise<{ pick: string; name: string; role: Role; current: boolean }[]> {
+export async function demoAccounts(currentToken?: string): Promise<{ pick: string; name: string; role: Role; current: boolean; child: boolean }[]> {
   const current = await viewerFromToken("demo", currentToken);
-  if (!current) return DEMO_PEOPLE.map((p) => ({ pick: p.persona, name: p.name, role: p.role, current: false }));
-  const found = rows(await db().from("accounts").select("id, name, role").eq("clinic_id", current.clinicId).order("created_at").order("name"));
-  return found.map((a) => ({ pick: a.id, name: a.name, role: a.role as Role, current: a.id === current.accountId }));
+  if (!current) return DEMO_PEOPLE.map((p) => ({ pick: p.persona, name: p.name, role: p.role, current: false, child: p.persona === "miko" }));
+  const found = rows(await db().from("accounts").select("id, name, role, patients(birth_date)").eq("clinic_id", current.clinicId).order("created_at").order("name"));
+  return found.map((a) => {
+    const born = [a.patients as AccountRow["patients"]].flat()[0]?.birth_date;
+    return { pick: a.id, name: a.name, role: a.role as Role, current: a.id === current.accountId, child: !!born && !isAdult(born) };
+  });
 }

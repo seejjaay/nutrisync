@@ -10,6 +10,8 @@ export type Viewer = {
   role: Role;
   name: string;
   email: string | null;
+  /** A patient under 18. */
+  child: boolean;
 };
 
 export type Patient = {
@@ -24,7 +26,7 @@ export type Patient = {
   hasPassword: boolean;
 };
 
-export type Person = { id: string; name: string; role: Role; email: string | null; hasPassword: boolean };
+export type Person = { id: string; name: string; role: Role; email: string | null; hasPassword: boolean; child: boolean };
 
 export type PatientDetail = Patient & {
   careTeam: Person[];

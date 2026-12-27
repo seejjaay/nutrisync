@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signIn } from "@/app/actions";
 import { ActionForm } from "@/components/forms";
+import { Plate } from "@/components/art";
 import { Logo } from "@/components/ui";
 import { demoEnabled } from "@/lib/mode";
 import { HOME } from "@/lib/rules";
@@ -16,20 +17,23 @@ const STEPS = [
   ["3", "Something not available?", "Get an alternative that fits, or tell your care team."],
 ];
 
+const STEP_COLORS = ["bg-lilac-tint text-lilac", "bg-mint-tint text-leaf", "bg-butter-tint text-amber"];
+
 export default async function SignInPage({ params }: PageProps<"/[mode]/signin">) {
   if ((await pageMode(params)) === "demo") redirect("/demo");
   const viewer = await getViewer("real");
   if (viewer) redirect(HOME[viewer.role]);
 
   return (
-    <main id="main" className="mx-auto grid min-h-dvh max-w-6xl content-center gap-10 px-5 py-10 lg:grid-cols-[1fr_26rem] lg:gap-16 lg:px-10">
+    <main id="main" className="mx-auto grid min-h-dvh max-w-6xl content-center gap-10 px-5 py-10 lg:grid-cols-[1fr_26rem] lg:gap-16 lg:px-10 lg:py-6">
       <section className="self-center">
         <p className="mb-6 flex items-center gap-3 text-lead font-extrabold"><Logo size={40} />NutriSync</p>
         <h1>Know what to eat, and when to take it.</h1>
+        <Plate className="mt-4 w-48 lg:mt-6 lg:w-full lg:max-w-sm" />
         <ol className="mt-8 hidden gap-4 lg:grid">
           {STEPS.map(([n, title, detail]) => (
             <li key={n} className="flex items-start gap-4">
-              <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-tint font-extrabold text-berry">{n}</span>
+              <span aria-hidden="true" className={`grid h-11 w-11 shrink-0 place-items-center rounded-full font-extrabold ${STEP_COLORS[Number(n) - 1]}`}>{n}</span>
               <span><span className="block font-extrabold">{title}</span><span className="text-muted">{detail}</span></span>
             </li>
           ))}

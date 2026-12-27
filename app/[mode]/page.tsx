@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { openDemo } from "@/app/actions";
+import { Plate } from "@/components/art";
 import { Avatar, Logo } from "@/components/ui";
 import { demoAccounts } from "@/lib/auth";
 import { HOME, ROLE_LABEL, isStaff } from "@/lib/rules";
@@ -22,9 +23,14 @@ export default async function Start({ params }: PageProps<"/[mode]">) {
   ];
   return (
     <main id="main" className="mx-auto max-w-4xl px-5 py-10 lg:py-16">
-      <p className="mb-6 flex items-center gap-3 text-lead font-extrabold"><Logo size={38} />NutriSync</p>
-      <h1>Who do you want to be?</h1>
-      <p className="mt-2 text-muted">Everyone here is made up. You can switch at any time.</p>
+      <div className="flex items-center justify-between gap-6">
+        <div>
+          <p className="mb-6 flex items-center gap-3 text-lead font-extrabold"><Logo size={38} />NutriSync</p>
+          <h1>Who do you want to be?</h1>
+          <p className="mt-2 text-muted">Everyone here is made up. You can switch at any time.</p>
+        </div>
+        <Plate className="hidden w-72 shrink-0 sm:block" />
+      </div>
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
         {groups.map((group) => (
           <section key={group.title} aria-label={group.title}>
@@ -34,7 +40,7 @@ export default async function Start({ params }: PageProps<"/[mode]">) {
                 <li key={a.pick}>
                   <form action={openDemo.bind(null, a.pick)}>
                     <button className="card card-link flex w-full cursor-pointer items-center gap-4 !p-4 text-left">
-                      <Avatar name={a.name} />
+                      <Avatar look={a.child ? "child" : a.role} size={56} />
                       <span className="flex-1 leading-tight">
                         <span className="block font-extrabold">{a.name}</span>
                         <span className="text-small text-muted">{ROLE_LABEL[a.role]}</span>

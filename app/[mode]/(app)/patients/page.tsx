@@ -24,7 +24,7 @@ export default async function PatientsPage({ params }: PageProps<"/[mode]/patien
             {patients.map((p) => (
               <li key={p.id}>
                 <Link href={path(mode, `/patients/${p.id}`)} className="card card-link flex items-center gap-4">
-                  <Avatar name={p.name} />
+                  <Avatar look={p.age < 18 ? "child" : "patient"} size={64} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-extrabold">{p.name}</span>
                     <span className="mb-2 block text-small text-muted">{p.age} years old</span>

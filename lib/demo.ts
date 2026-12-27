@@ -1,6 +1,7 @@
 import "server-only";
 import { manilaDate } from "./age";
 import { db, rows } from "./db";
+import { sampleRoutines } from "./demo-routines";
 import type { Role } from "./types";
 
 /** The sample people every demo copy starts with. All fictional. */
@@ -49,5 +50,16 @@ export async function seedDemo(): Promise<string> {
     { patient_id: id("rosa"), caregiver_id: id("liza"), clinic_id, relation: "Daughter" },
     { patient_id: id("miko"), caregiver_id: id("ramon"), clinic_id, relation: "Father" },
   ]));
+  // Published a week ago, so there is history to look back on.
+  const published_at = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const by = DEMO_PEOPLE[0].name;
+  const sample = sampleRoutines(manilaDate(new Date(published_at)), by);
+  const routines = (["rosa", "miko"] as const).map((persona) => ({
+    patient_id: id(persona), clinic_id, content: sample[persona],
+  }));
+  rows(await db().from("routine_drafts").insert(routines.map((r) => ({ ...r, updated_by: id("dr-reyes"), updated_by_name: by }))));
+  rows(await db().from("routine_versions").insert(
+    routines.map((r) => ({ ...r, version: 1, published_by: id("dr-reyes"), published_by_name: by, published_at })),
+  ));
   return clinic_id;
 }

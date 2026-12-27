@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import { addCaregiver, addToCareTeam, createLink } from "@/app/actions";
 import { ActionForm, LinkButton } from "@/components/forms";
 import { Allergies, Avatar, PageHead } from "@/components/ui";
+import { clock, dateTime, firstName } from "@/lib/format";
 import { path } from "@/lib/mode";
 import { getPatient, listStaff } from "@/lib/people";
+import { getDay, getEditor } from "@/lib/routines";
 import { ROLE_LABEL } from "@/lib/rules";
 import { pageMode, requireViewer } from "@/lib/session";
 import type { Person } from "@/lib/types";
@@ -18,6 +20,9 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
   const { id } = await params;
   const patient = await getPatient(viewer, id);
   if (!patient) notFound();
+  const [editor, day] = await Promise.all([getEditor(viewer, id), getDay(viewer, id)]);
+  const done = day?.entries.filter((e) => e.done).length ?? 0;
+  const open = day?.entries.filter((e) => !e.done && e.time <= day.now) ?? [];
   const others = (await listStaff(viewer)).filter((s) => !patient.careTeam.some((t) => t.id === s.id));
 
   const access = (p: Person) =>
@@ -29,7 +34,34 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
 
   return (
     <>
-      <PageHead title={patient.name} sub={`${patient.age} years old`} back={<Link href={path(mode, "/patients")}>‹ All patients</Link>} />
+      <Link href={path(mode, "/patients")} className="mb-2 inline-block text-small font-bold">‹ All patients</Link>
+      <div className="flex items-start gap-4">
+        <Avatar look={patient.age < 18 ? "child" : "patient"} size={72} />
+        <PageHead title={patient.name} sub={`${patient.age} years old`} />
+      </div>
+      <section className="hero mb-5 flex flex-wrap items-center gap-4" aria-labelledby="routine-title">
+        <div className="min-w-56 flex-1">
+          <h2 id="routine-title">Food and medicine routine</h2>
+          <p className="mt-1 opacity-90">
+            {editor?.published ? `Published by ${editor.published.publishedBy}, ${dateTime(editor.published.publishedAt)}` : "Not published yet"}
+            {editor?.unpublished && ". There are unpublished changes."}
+          </p>
+          {!!day?.entries.length && (
+            <>
+              <p className="mt-2 font-extrabold">Today: {done} of {day.entries.length} done</p>
+              {!!open.length && (
+                <ul aria-label="Not marked yet" className="mt-2 flex flex-wrap items-center gap-2">
+                  <li className="text-small opacity-90">Not marked yet:</li>
+                  {open.map((e) => <li key={`${e.itemId}-${e.time}`} className="chip">{clock(e.time)} {e.title}</li>)}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
+        <Link href={path(mode, `/patients/${patient.id}/routine`)} className="btn">
+          {editor?.published ? "Edit routine" : `Set up ${firstName(patient.name)}’s routine`}
+        </Link>
+      </section>
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <div className="grid gap-5">
           <section className="card" aria-labelledby="allergy-title">
@@ -40,7 +72,7 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
           <section className="card" aria-labelledby="access-title">
             <h2 id="access-title" className="mb-2">{patient.name}&apos;s sign-in</h2>
             <p className="mb-3 text-muted">They can view the routine and mark it done. They can&apos;t change it.</p>
-            {access({ id: patient.id, name: patient.name, role: "patient", email: patient.email, hasPassword: patient.hasPassword })}
+            {access({ id: patient.id, name: patient.name, role: "patient", email: patient.email, hasPassword: patient.hasPassword, child: patient.age < 18 })}
           </section>
         </div>
 
@@ -52,7 +84,7 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
               {patient.caregivers.map((c) => (
                 <li key={c.id} className="grid gap-2">
                   <span className="flex items-center gap-3 leading-tight">
-                    <Avatar name={c.name} />
+                    <Avatar look="caregiver" />
                     <span><span className="block font-extrabold">{c.name}</span><span className="text-small text-muted">{c.relation}</span></span>
                   </span>
                   {access(c)}
@@ -76,7 +108,7 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
             <ul className="grid gap-3">
               {patient.careTeam.map((s) => (
                 <li key={s.id} className="flex items-center gap-3 leading-tight">
-                  <Avatar name={s.name} />
+                  <Avatar look={s.role} />
                   <span><span className="block font-extrabold">{s.name}</span><span className="text-small text-muted">{ROLE_LABEL[s.role]}</span></span>
                 </li>
               ))}

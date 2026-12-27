@@ -12,6 +12,15 @@
   --color-line: #f3d5de;
   --color-amber: #8a5200;
   --color-amber-tint: #fff1d9;
+  /* Supporting colors, so pink leads without carrying everything. Green is food, lilac is medicine. */
+  --color-peach-tint: #ffe7d8;
+  --color-butter: #ffd36b;
+  --color-butter-tint: #fff0c4;
+  --color-leaf: #276e52;
+  --color-mint-tint: #dcf3e7;
+  --color-lilac: #6a4fb0;
+  --color-lilac-tint: #ece5fb;
+  --color-sky-tint: #d9eefa;
 
   --font-sans: var(--font-nunito), system-ui, sans-serif;
 
@@ -30,7 +39,12 @@
 @layer base {
   html { font-size: 86%; }
   body {
-    background: var(--color-canvas);
+    background:
+      radial-gradient(38rem 30rem at 100% 0%, rgb(255 180 137 / 0.2), transparent 70%),
+      radial-gradient(34rem 30rem at 0% 100%, rgb(142 114 201 / 0.14), transparent 70%),
+      radial-gradient(30rem 24rem at 75% 100%, rgb(63 157 107 / 0.1), transparent 70%),
+      var(--color-canvas);
+    background-attachment: fixed;
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: var(--text-body);
@@ -56,6 +70,16 @@
   .card-link { color: inherit; text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s, translate 0.15s; }
   .card-link:hover { border-color: var(--color-rose); box-shadow: 0 14px 34px rgb(179 27 91 / 0.12); translate: 0 -2px; }
   .card-tint { background: var(--color-tint); border-color: transparent; box-shadow: none; }
+  .card-meal { border-left: 0.45rem solid #3f9d6b; }
+  .card-medicine { border-left: 0.45rem solid #8e72c9; }
+
+  .hero {
+    border-radius: 1.8rem;
+    padding: 1.5rem;
+    color: #fff;
+    background: linear-gradient(120deg, #93134a, #b31b5b 55%, #c93a72);
+    box-shadow: 0 16px 34px rgb(179 27 91 / 0.28);
+  }
 
   .btn {
     display: inline-flex;
@@ -107,6 +131,9 @@
     color: var(--color-ink);
   }
   .chip-alert { background: var(--color-amber-tint); color: var(--color-amber); }
+  .chip-meal { background: var(--color-mint-tint); color: var(--color-leaf); }
+  .chip-medicine { background: var(--color-lilac-tint); color: var(--color-lilac); }
+  .chip-now { background: var(--color-berry); color: #fff; }
 
   .notice { border-radius: 0.9rem; padding: 0.75rem 1rem; font-weight: 700; }
   .notice-ok { background: var(--color-tint); color: var(--color-ink); }

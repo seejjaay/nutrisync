@@ -5,10 +5,12 @@ import { usePathname } from "next/navigation";
 import { path, withoutMode, type Mode } from "@/lib/mode";
 import { ROLE_LABEL } from "@/lib/rules";
 import type { Role } from "@/lib/types";
+import type { Look } from "./characters";
 import { Avatar, Logo } from "./ui";
 
 const ICONS = {
   today: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4",
+  routine: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 11a3 3 0 1 0 0-6M17 14c2.4.5 4 2.6 4 6",
   team: "M9 4H6v17h12V4h-3M9 3h6v3H9zM12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 17c.6-2.4 5.4-2.4 6 0",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 21c0-4 3-6 7-6s7 2 7 6",
@@ -19,8 +21,8 @@ type Item = { to: string; label: string; icon: keyof typeof ICONS };
 const HOME_ITEMS: Record<Role, Item[]> = {
   doctor: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/team", label: "Team", icon: "team" }],
   nurse: [{ to: "/patients", label: "Patients", icon: "people" }],
-  patient: [{ to: "/today", label: "Today", icon: "today" }],
-  caregiver: [{ to: "/today", label: "Today", icon: "today" }],
+  patient: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "My routine", icon: "routine" }],
+  caregiver: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "Routine", icon: "routine" }],
 };
 
 const Icon = ({ name }: { name: keyof typeof ICONS }) => (
@@ -29,7 +31,7 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => (
   </svg>
 );
 
-export function Shell({ mode, name, role, children }: { mode: Mode; name: string; role: Role; children: React.ReactNode }) {
+export function Shell({ mode, name, role, look, children }: { mode: Mode; name: string; role: Role; look: Look; children: React.ReactNode }) {
   const here = withoutMode(usePathname());
   const items: Item[] = [...HOME_ITEMS[role], { to: "/account", label: "Account", icon: "user" }];
 
@@ -55,14 +57,14 @@ export function Shell({ mode, name, role, children }: { mode: Mode; name: string
       <header className="no-print flex items-center gap-3 px-5 pt-4 lg:hidden">
         <Logo />
         <p className="flex-1 text-lead font-extrabold">NutriSync</p>
-        <Avatar name={name} />
+        <Avatar look={look} />
       </header>
 
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 self-start border-r border-line bg-white p-5 lg:flex">
         <p className="mb-6 flex items-center gap-3 text-lead font-extrabold"><Logo size={38} />NutriSync</p>
         <nav aria-label="Main" className="grid gap-1">{items.map((i) => link(i, false))}</nav>
         <div className="mt-auto flex items-center gap-3">
-          <Avatar name={name} />
+          <Avatar look={look} />
           <p className="min-w-0 leading-tight">
             <span className="block font-extrabold">{name}</span>
             <span className="text-small text-muted">{ROLE_LABEL[role]}</span>

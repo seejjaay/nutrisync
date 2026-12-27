@@ -21,7 +21,7 @@ export default async function TeamPage({ params }: PageProps<"/[mode]/team">) {
           {staff.map((s) => (
             <li key={s.id} className="card grid gap-3">
               <span className="flex items-center gap-4 leading-tight">
-                <Avatar name={s.name} />
+                <Avatar look={s.role} size={56} />
                 <span className="min-w-0">
                   <span className="block font-extrabold">{s.name}{s.id === viewer.accountId && " (you)"}</span>
                   <span className="block text-small text-muted">{ROLE_LABEL[s.role]}{s.email && ` · ${s.email}`}</span>
