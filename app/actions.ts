@@ -131,9 +131,9 @@ export async function saveRoutine(mode: Mode, patientId: string, revision: numbe
   return result;
 }
 
-export async function markDone(mode: Mode, patientId: string, itemId: string, time: string): Promise<FormState> {
+export async function markDone(mode: Mode, patientId: string, itemId: string, time: string, date?: string): Promise<FormState> {
   const viewer = await requireViewer(mode);
-  const result = await routines.mark(viewer, String(patientId), String(itemId), String(time));
+  const result = await routines.mark(viewer, String(patientId), String(itemId), String(time), typeof date === "string" ? date : undefined);
   revalidatePath("/", "layout");
   return result.ok ? { ok: true } : { error: result.error };
 }
@@ -293,9 +293,9 @@ export async function stopFeed(mode: Mode, orderId: string): Promise<FormState> 
   return answer(await feeding.stopFeedOrder(await requireViewer(mode, CLINICAL), String(orderId)));
 }
 
-export async function feedGiven(mode: Mode, orderId: string, time: string, form: FormData): Promise<FormState> {
+export async function feedGiven(mode: Mode, orderId: string, date: string, time: string, form: FormData): Promise<FormState> {
   const viewer = await requireViewer(mode, CLINICAL);
-  return answer(await feeding.giveFeed(viewer, String(orderId), String(time), Number(text(form, "amount"))), "Recorded");
+  return answer(await feeding.giveFeed(viewer, String(orderId), String(date), String(time), Number(text(form, "amount"))), "Recorded");
 }
 
 export async function addFluid(mode: Mode, patientId: string, form: FormData): Promise<FormState> {

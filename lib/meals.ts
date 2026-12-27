@@ -9,11 +9,10 @@ import { snapshotOf } from "./progress";
 import { getDay } from "./routines";
 import { allergyHits, dietOf, foodOf, type Feeding, type Routine } from "./routine";
 import { isStaff } from "./rules";
-import { mealSlots, NOTICE_MINUTES, noticeOut, type Slot } from "./tickets";
+import { datesInView, LOOK_BACK, mealSlots, NOTICE_MINUTES, noticeOut, onList, slotTime, type Slot } from "./tickets";
 import type { Result, Role, Viewer } from "./types";
 
 const HOUR = 3_600_000;
-const LOOK_BACK = 12 * HOUR;
 const LOOK_AHEAD = 12 * HOUR;
 export const HOLD_KINDS = { wrong: "Wrong food", unavailable: "Not available", condition: "Patient's condition changed", other: "Other" } as const;
 export type HoldKind = keyof typeof HOLD_KINDS;
@@ -38,7 +37,7 @@ export type Away = { patientId: string; name: string; ward: string; room: string
 export type NoTray = Away & { feeding: Feeding[] };
 export type Cancelled = { id: number; name: string; label: string; date: string };
 /** A medicine due now or within the hour, not yet recorded. */
-export type DueMedicine = { patientId: string; name: string; room: string; itemId: string; time: string; title: string; detail: string };
+export type DueMedicine = { patientId: string; name: string; room: string; itemId: string; date: string; time: string; title: string; detail: string };
 export type Station = { ward: { id: string; name: string }; tickets: Ticket[]; medicines: DueMedicine[]; noPlan: Away[]; noTray: NoTray[] };
 export type Kitchen = { tickets: Ticket[]; noPlan: Away[]; noTray: NoTray[]; cancelled: Cancelled[] };
 export type MealRef = { patientId: string; itemId: string; date: string; print: string };
@@ -147,13 +146,13 @@ const unfed = (patients: Inpatient[]): NoTray[] =>
   patients.flatMap((p) => (p.routine && !dietOf(p.routine).feeding.includes("oral") ? [{ ...away(p), feeding: dietOf(p.routine).feeding }] : []));
 
 async function dueMedicines(viewer: Viewer, patients: Inpatient[], at: Date): Promise<DueMedicine[]> {
-  const days = await Promise.all(patients.map((p) => getDay(viewer, p.id, at)));
-  return patients.flatMap((p, i) =>
-    (days[i]?.entries ?? []).flatMap((e) => {
-      const when = Date.parse(`${days[i]!.date}T${e.time}:00+08:00`);
-      if (e.kind !== "medicine" || e.done || when < p.since || !noticeOut(when, at.getTime())) return [];
-      return [{ patientId: p.id, name: p.name, room: p.room, itemId: e.itemId, time: e.time, title: e.title, detail: e.detail }];
-    })).sort((a, b) => a.time.localeCompare(b.time));
+  const found = await Promise.all(patients.flatMap((p) => datesInView(at).map(async (date) => {
+    const day = await getDay(viewer, p.id, new Date(slotTime(date, "12:00")));
+    return (day?.entries ?? []).flatMap((e) =>
+      e.kind !== "medicine" || e.done || slotTime(date, e.time) < p.since || !onList(date, e.time, at) ? []
+        : [{ patientId: p.id, name: p.name, room: p.room, itemId: e.itemId, date, time: e.time, title: e.title, detail: e.detail }]);
+  })));
+  return found.flat().sort((a, b) => slotTime(a.date, a.time) - slotTime(b.date, b.time));
 }
 
 export async function stationMeals(viewer: Viewer, at = new Date()): Promise<Station | null> {

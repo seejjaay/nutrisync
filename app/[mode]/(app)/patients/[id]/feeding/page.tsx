@@ -7,7 +7,8 @@ import { ActionButton } from "@/components/action-button";
 import { ActionForm } from "@/components/forms";
 import { PageHead } from "@/components/ui";
 import { CATEGORIES, CATEGORY_LABEL, getFeeding, ROUTE_LABEL } from "@/lib/feeding";
-import { clock, dateTime } from "@/lib/format";
+import { manilaDate } from "@/lib/age";
+import { clock, dateTime, shortDay } from "@/lib/format";
 import { path } from "@/lib/mode";
 import { getPatient } from "@/lib/people";
 import { dietOf, FEEDING_LABEL } from "@/lib/routine";
@@ -26,6 +27,7 @@ export default async function FeedingPage({ params }: PageProps<"/[mode]/patient
   const methods = published ? dietOf(published.routine).feeding : [];
   const routes = methods.filter((m): m is "tube" | "iv" => m !== "oral");
   const records = viewer.role !== "dietitian";
+  const today = manilaDate();
 
   return (
     <>
@@ -51,16 +53,17 @@ export default async function FeedingPage({ params }: PageProps<"/[mode]/patient
               <li key={o.id} className="grid gap-2 rounded-2xl bg-lilac-tint p-4">
                 <p><span className="chip chip-medicine">{ROUTE_LABEL[o.route]}</span></p>
                 <p className="font-extrabold">{o.product}, {o.amountMl} mL{o.rate && ` at ${o.rate}`}</p>
+                <p>Every day at {o.times.map(clock).join(", ")}</p>
                 <p className="text-small text-muted">Ordered by {o.orderedBy}{o.note && `. ${o.note}`}</p>
                 <ul className="grid gap-2">
-                  {o.times.map((time) => {
-                    const given = o.given.find((g) => g.time === time);
+                  {o.slots.map(({ date, time, given }) => {
                     return (
-                      <li key={time} className="rounded-xl bg-white p-3">
+                      <li key={`${date}-${time}`} className="rounded-xl bg-white p-3">
+                        {date !== today && <p className="text-small font-bold text-muted">{shortDay(date)}</p>}
                         {given ? (
                           <p className="font-bold">✓ {clock(time)}: {given.amountMl} mL given ({given.by})</p>
                         ) : records ? (
-                          <ActionForm action={feedGiven.bind(null, mode, o.id, time)} submit={`Record ${clock(time)} feed`}>
+                          <ActionForm action={feedGiven.bind(null, mode, o.id, date, time)} submit={`Record ${clock(time)} feed`}>
                             <label><span className="label">{clock(time)}: mL actually given</span>
                               <input className="field" type="number" name="amount" min={0} max={5000} defaultValue={o.amountMl} required />
                             </label>

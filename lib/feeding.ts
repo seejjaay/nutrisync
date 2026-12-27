@@ -4,6 +4,7 @@ import { manilaDate } from "./age";
 import { audit } from "./audit";
 import { isBedside, isClinical, NO, wardPatients } from "./care-access";
 import { db, rows } from "./db";
+import { datesInView, onList, slotTime } from "./tickets";
 import { dietOf, type Routine } from "./routine";
 import type { Result, Viewer } from "./types";
 
@@ -14,12 +15,12 @@ export type Route = keyof typeof ROUTE_LABEL;
 
 export type FeedOrder = {
   id: string; route: Route; product: string; amountMl: number; rate: string; times: string[]; note: string; orderedBy: string;
-  given: { time: string; amountMl: number; by: string }[];
+  slots: { date: string; time: string; given: { amountMl: number; by: string } | null }[];
 };
 export type FluidEntry = { id: number; direction: "in" | "out"; category: string; amountMl: number; at: string; by: string; struck: string | null; struckBy: string | null };
 export type Total = { in: number; out: number };
 export type FeedingChart = { orders: FeedOrder[]; entries: FluidEntry[]; today: Total; last24: Total };
-export type DueFeed = { orderId: string; patientId: string; name: string; room: string; route: Route; product: string; amountMl: number; rate: string; time: string; note: string };
+export type DueFeed = { orderId: string; patientId: string; name: string; room: string; route: Route; product: string; amountMl: number; rate: string; date: string; time: string; note: string };
 
 const DAY = 86_400_000;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -63,16 +64,17 @@ export async function stopFeedOrder(viewer: Viewer, orderId: string): Promise<Re
   return { ok: true };
 }
 
-/** Records a scheduled feed as given. It counts as intake once, never twice. */
-export async function giveFeed(viewer: Viewer, orderId: string, time: string, amountMl: number, at = new Date()): Promise<Result> {
+/** Records a scheduled feed as given, against the day it was due. It counts as intake once, never twice. */
+export async function giveFeed(viewer: Viewer, orderId: string, date: string, time: string, amountMl: number, at = new Date()): Promise<Result> {
   const order = await activeOrder(viewer.clinicId, orderId);
   if (!order || !(await isBedside(viewer, order.patient_id))) return NO;
   if (!(order.times as string[]).includes(time)) return { ok: false, error: "That isn't one of the scheduled times." };
+  if (date !== manilaDate(at) && !onList(date, time, at)) return { ok: false, error: "That feed isn't due now. Reload the page." };
   const amount = whole(amountMl, 0, 5000);
   if (amount === null) return { ok: false, error: "Enter the amount actually given, in mL." };
   const { error } = await db().from("fluids").insert({
     clinic_id: viewer.clinicId, patient_id: order.patient_id, direction: "in", category: order.route, amount_ml: amount,
-    at: at.toISOString(), feed_order_id: orderId, due_date: manilaDate(at), due_time: time, recorded_by_name: viewer.name,
+    at: at.toISOString(), feed_order_id: orderId, due_date: date, due_time: time, recorded_by_name: viewer.name,
   });
   if (error?.code === "23505") return { ok: false, error: "That feed is already recorded." };
   if (error) throw new Error(error.message);
@@ -107,7 +109,7 @@ export async function getFeeding(viewer: Viewer, patientId: string, at = new Dat
   if (!(await isClinical(viewer, patientId))) return null;
   const today = manilaDate(at);
   const [orders, fluids] = await Promise.all([
-    db().from("feed_orders").select("id, route, product, amount_ml, rate, times, note, ordered_by_name")
+    db().from("feed_orders").select("id, route, product, amount_ml, rate, times, note, ordered_by_name, created_at")
       .eq("clinic_id", viewer.clinicId).eq("patient_id", patientId).is("stopped_at", null).order("created_at"),
     db().from("fluids").select("id, direction, category, amount_ml, at, recorded_by_name, struck_reason, struck_by_name, feed_order_id, due_date, due_time")
       .eq("clinic_id", viewer.clinicId).eq("patient_id", patientId).gte("at", new Date(at.getTime() - 2 * DAY).toISOString()).order("at", { ascending: false }),
@@ -118,7 +120,13 @@ export async function getFeeding(viewer: Viewer, patientId: string, at = new Dat
   return {
     orders: rows(orders).map((o) => ({
       id: o.id, route: o.route, product: o.product, amountMl: o.amount_ml, rate: o.rate, times: o.times, note: o.note, orderedBy: o.ordered_by_name,
-      given: list.filter((f) => f.feed_order_id === o.id && f.due_date === today && !f.struck_reason).map((f) => ({ time: f.due_time, amountMl: f.amount_ml, by: f.recorded_by_name })),
+      // Today's since the feed was ordered, and any from the day before or after that the ward has to deal with now.
+      slots: datesInView(at).flatMap((date) => (o.times as string[])
+        .filter((time) => slotTime(date, time) >= Date.parse(o.created_at) - 60_000 && (date === today || onList(date, time, at)))
+        .map((time) => {
+          const f = list.find((x) => x.feed_order_id === o.id && x.due_date === date && x.due_time === time && !x.struck_reason);
+          return { date, time, given: f ? { amountMl: f.amount_ml, by: f.recorded_by_name } : null };
+        })).sort((a, b) => slotTime(a.date, a.time) - slotTime(b.date, b.time)),
     })),
     entries: list.filter((e) => Date.parse(e.at) >= at.getTime() - DAY).map((e) => ({
       id: e.id, direction: e.direction, category: e.category, amountMl: e.amount_ml, at: e.at, by: e.recorded_by_name, struck: e.struck_reason, struckBy: e.struck_by_name,
@@ -133,18 +141,18 @@ export async function stationFeeds(viewer: Viewer, at = new Date()): Promise<Due
   const patients = await wardPatients(viewer);
   if (!patients.length) return [];
   const ids = patients.map((p) => p.id);
-  const today = manilaDate(at);
+  const dates = datesInView(at);
   const [orders, given] = await Promise.all([
     db().from("feed_orders").select("id, patient_id, route, product, amount_ml, rate, times, note, created_at").eq("clinic_id", viewer.clinicId).in("patient_id", ids).is("stopped_at", null),
-    db().from("fluids").select("feed_order_id, due_time").eq("clinic_id", viewer.clinicId).in("patient_id", ids).eq("due_date", today).is("struck_at", null),
+    db().from("fluids").select("feed_order_id, due_date, due_time").eq("clinic_id", viewer.clinicId).in("patient_id", ids).in("due_date", dates).is("struck_at", null),
   ]);
   return rows(orders).flatMap((o) => {
     const p = patients.find((x) => x.id === o.patient_id)!;
     const from = Math.max(p.since, Date.parse(o.created_at));
-    return (o.times as string[]).flatMap((time) => {
-      const when = Date.parse(`${today}T${time}:00+08:00`);
-      if (when < from - 60_000 || when - at.getTime() > 3_600_000 || rows(given).some((g) => g.feed_order_id === o.id && g.due_time === time)) return [];
-      return [{ orderId: o.id, patientId: p.id, name: p.name, room: p.room, route: o.route as Route, product: o.product, amountMl: o.amount_ml, rate: o.rate, time, note: o.note }];
-    });
-  }).sort((a, b) => a.time.localeCompare(b.time));
+    return dates.flatMap((date) => (o.times as string[]).flatMap((time) => {
+      if (slotTime(date, time) < from - 60_000 || !onList(date, time, at)) return [];
+      if (rows(given).some((g) => g.feed_order_id === o.id && g.due_date === date && g.due_time === time)) return [];
+      return [{ orderId: o.id, patientId: p.id, name: p.name, room: p.room, route: o.route as Route, product: o.product, amountMl: o.amount_ml, rate: o.rate, date, time, note: o.note }];
+    }));
+  }).sort((a, b) => slotTime(a.date, a.time) - slotTime(b.date, b.time));
 }

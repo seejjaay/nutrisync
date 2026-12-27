@@ -8,6 +8,7 @@ import { progressFor, snapshotOf, weekEnding, type Logged, type Progress, type S
 import type { Food } from "./foods";
 import { allFoods } from "./own-foods";
 import { swapsFor } from "./swaps";
+import { onList, slotTime } from "./tickets";
 import {
   allergyHits, asNeededOn, beforePlan, cleanRoutine, dietOf, dueOn, emptyRoutine, foodById, foodOf, type FoodEntry, type Item, type MedicineItem, type Routine,
 } from "./routine";
@@ -227,8 +228,8 @@ const IN_HOSPITAL = { ok: false as const, error: "While you're in hospital, your
 const staffOnly = async (viewer: Viewer, patientId: string) => !isStaff(viewer.role) && isAdmitted(viewer.clinicId, patientId);
 
 /** The item on today's routine that something is being said about. */
-async function todays(viewer: Viewer, patientId: string, itemId: string, time: string) {
-  const day = await getDay(viewer, patientId);
+async function todays(viewer: Viewer, patientId: string, itemId: string, time: string, at = new Date()) {
+  const day = await getDay(viewer, patientId, at);
   if (!day) return null;
   const published = await latest(viewer, patientId);
   const item = published?.routine.items.find((i) => i.id === itemId);
@@ -237,9 +238,14 @@ async function todays(viewer: Viewer, patientId: string, itemId: string, time: s
   return { day, item, entry, needed };
 }
 
-/** Records that an item was eaten or taken today. `time` "now" is for when-needed medicines. */
-export async function mark(viewer: Viewer, patientId: string, itemId: string, time: string): Promise<Result> {
-  const found = await todays(viewer, patientId, itemId, time);
+/**
+ * Records that an item was eaten or taken today. `time` "now" is for when-needed medicines. Around midnight
+ * a ward also gives what is due on the day before or after, and says which with `date`.
+ */
+export async function mark(viewer: Viewer, patientId: string, itemId: string, time: string, date?: string, at = new Date()): Promise<Result> {
+  const otherDay = date !== undefined && date !== manilaDate(at);
+  if (otherDay && !(isStaff(viewer.role) && onList(date, time, at))) return NOT_DUE;
+  const found = await todays(viewer, patientId, itemId, time, otherDay ? new Date(slotTime(date, time)) : at);
   if (!found) return NO_ACCESS;
   if (await staffOnly(viewer, patientId)) return IN_HOSPITAL;
   const { day, item, entry, needed } = found;

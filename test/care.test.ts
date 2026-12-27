@@ -81,9 +81,9 @@ describe("tube and IV feeding", () => {
     const [due] = await stationFeeds(nurse);
     expect(due).toMatchObject({ name: "Pat", product: "Standard formula", amountMl: 250, route: "tube" });
     expect(await stationFeeds(otherNurse)).toEqual([]);
-    for (const who of [dietitian, cook, patient, otherNurse]) expect((await giveFeed(who, due.orderId, due.time, 200)).ok, who.name).toBe(false);
-    ok(await giveFeed(nurse, due.orderId, due.time, 200));
-    expect((await giveFeed(doctor, due.orderId, due.time, 200)).ok).toBe(false);
+    for (const who of [dietitian, cook, patient, otherNurse]) expect((await giveFeed(who, due.orderId, due.date, due.time, 200)).ok, who.name).toBe(false);
+    ok(await giveFeed(nurse, due.orderId, due.date, due.time, 200));
+    expect((await giveFeed(doctor, due.orderId, due.date, due.time, 200)).ok).toBe(false);
     expect(await stationFeeds(nurse)).toEqual([]);
     expect((await getFeeding(nurse, patientId))!.today).toEqual({ in: 200, out: 0 });
   });

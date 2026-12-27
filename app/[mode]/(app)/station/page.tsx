@@ -35,8 +35,8 @@ export default async function StationPage({ params }: PageProps<"/[mode]/station
     ...board.incoming.map((p) => `in-${p.id}`),
     ...breaches.map((a) => `vital-${a.id}`),
     ...checks.map((c) => `check-${c.patientId}`),
-    ...feeds.map((f) => `feed-${f.orderId}-${f.time}`),
-    ...station.medicines.map((m) => `med-${m.patientId}-${m.itemId}-${m.time}`),
+    ...feeds.map((f) => `feed-${f.orderId}-${f.date}-${f.time}`),
+    ...station.medicines.map((m) => `med-${m.patientId}-${m.itemId}-${m.date}-${m.time}`),
     ...station.tickets.flatMap((t) => [
       `meal-${t.patientId}-${t.itemId}-${t.date}`,
       ...(t.hold && t.hold.by !== viewer.name ? [`hold-${t.hold.id}`] : []),
@@ -81,7 +81,7 @@ export default async function StationPage({ params }: PageProps<"/[mode]/station
           <ul className="cards grid gap-3">
             {board.incoming.map((p) => (
               <li key={p.id} className="card card-arriving flex items-start gap-3 !p-4">
-                <Avatar look="patient" size={52} />
+                <Avatar look="patient" name={p.name} size={52} />
                 <div className="grid min-w-0 flex-1 justify-items-start gap-2">
                   <p className="leading-tight">
                     <span className="card-title block font-extrabold">{p.name}</span>
@@ -103,7 +103,7 @@ export default async function StationPage({ params }: PageProps<"/[mode]/station
         <h2 id="due-title" className="mb-3">Meals due</h2>
         {!station.tickets.length ? (
           <div className="card py-8 text-center">
-            <Plate className="mx-auto w-full max-w-xs" />
+            <Plate className="mx-auto w-full max-w-48" />
             <p className="mt-4 text-muted">Nothing due in the next hour. Meals appear here by themselves.</p>
           </div>
         ) : (
@@ -127,14 +127,14 @@ export default async function StationPage({ params }: PageProps<"/[mode]/station
           <h2 id="meds-title" className="mb-3">Medicines due</h2>
           <ul className="cards grid gap-3">
             {station.medicines.map((m) => (
-              <li key={`${m.patientId}-${m.itemId}-${m.time}`} className="card card-medicine flex flex-wrap items-center gap-4 !p-4">
+              <li key={`${m.patientId}-${m.itemId}-${m.date}-${m.time}`} className="card card-medicine flex flex-wrap items-center gap-4 !p-4">
                 <KindIcon glyph="medicine" />
                 <span className="min-w-40 flex-1 leading-tight">
                   <span className="card-title block font-extrabold">{m.name}, room {m.room}</span>
                   <span className="block">{clock(m.time)} · {m.title}</span>
                   <span className="text-small text-muted">{m.detail}</span>
                 </span>
-                <ActionButton action={markDone.bind(null, mode, m.patientId, m.itemId, m.time)} label={`✓ Given to ${m.name.split(" ")[0]}`} className="btn btn-primary" />
+                <ActionButton action={markDone.bind(null, mode, m.patientId, m.itemId, m.time, m.date)} label={`✓ Given to ${m.name.split(" ")[0]}`} className="btn btn-primary" />
               </li>
             ))}
           </ul>
@@ -146,7 +146,7 @@ export default async function StationPage({ params }: PageProps<"/[mode]/station
           <h2 id="feeds-title" className="mb-3">Tube and IV feeds due</h2>
           <ul className="cards grid gap-3">
             {feeds.map((f) => (
-              <li key={`${f.orderId}-${f.time}`} className="card card-medicine flex items-start gap-3 !p-4">
+              <li key={`${f.orderId}-${f.date}-${f.time}`} className="card card-medicine flex items-start gap-3 !p-4">
                 <KindIcon glyph="feed" />
                 <div className="min-w-0 flex-1">
                   <p className="card-title font-extrabold">{f.name}, room {f.room}</p>
@@ -187,7 +187,7 @@ export default async function StationPage({ params }: PageProps<"/[mode]/station
             {board.patients.map((p) => (
               <li key={p.id}>
                 <Link href={path(mode, `/patients/${p.id}`)} className="card card-link flex items-center gap-3 !p-4">
-                  <Avatar look="patient" />
+                  <Avatar look="patient" name={p.name} />
                   <span className="leading-tight">
                     <span className="block font-extrabold">{p.name}</span>
                     <span className="text-small text-muted">Room {p.room}</span>
