@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
@@ -101,8 +102,11 @@ test("demo mode: switch in, switch account, and switch back", async ({ page }) =
   await expect(page).toHaveURL(/\/signin$/);
   await expect(page.getByRole("complementary", { name: "Demo mode" })).toHaveCount(0);
 
-  const { data } = await db.from("sessions").select("accounts(clinic_id, name)").order("created_at", { ascending: false }).limit(1);
-  clinics.push((data![0].accounts as unknown as { clinic_id: string }).clinic_id);
+  // Remove this test's own demo copy, never whichever is newest: tests run side by side.
+  const token = (await page.context().cookies()).find((c) => c.name === "ns_demo_session")!.value;
+  const { data } = await db.from("sessions").select("accounts(clinic_id)")
+    .eq("token_hash", createHash("sha256").update(token).digest("hex")).single();
+  clinics.push((data!.accounts as unknown as { clinic_id: string }).clinic_id);
 });
 
 test("internal and unknown addresses are not pages", async ({ page }) => {

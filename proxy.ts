@@ -8,7 +8,8 @@ export function proxy(request: NextRequest) {
   if (!target) return NextResponse.next();
   const url = request.nextUrl.clone();
   url.pathname = target;
-  return NextResponse.rewrite(url);
+  // Vercel would otherwise send the "not found" page with a success code.
+  return NextResponse.rewrite(url, target === "/404" ? { status: 404 } : undefined);
 }
 
 export const config = { matcher: ["/((?!_next/|icon.svg|favicon.ico).*)"] };
