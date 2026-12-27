@@ -7,13 +7,17 @@ const rosa: ChatPatient = {
   caregivers: [{ id: "liza", name: "Liza", relation: "Daughter" }],
 };
 const miko: ChatPatient = { ...rosa, id: "miko", name: "Miko", adult: false, caregivers: [{ id: "ramon", name: "Ramon", relation: "Father" }] };
-const keys = (accountId: string, role: "doctor" | "nurse" | "patient" | "caregiver", patients: ChatPatient[]) =>
+const keys = (accountId: string, role: "doctor" | "nurse" | "dietitian" | "kitchen" | "patient" | "caregiver", patients: ChatPatient[]) =>
   threadsFor({ accountId, role }, patients).map((t) => t.key).sort();
 
 describe("who has which conversations", () => {
   it("gives a doctor the group and a private thread with each adult patient and caregiver", () => {
     expect(keys("doc", "doctor", [rosa, miko])).toEqual(
       ["g_miko", "g_rosa", "p_miko_doc_ramon", "p_rosa_doc_liza", "p_rosa_doc_rosa"]);
+  });
+  it("gives a dietitian the same as a doctor, and the kitchen nothing", () => {
+    expect(keys("diet", "dietitian", [rosa])).toEqual(["g_rosa", "p_rosa_diet_liza", "p_rosa_diet_rosa"]);
+    expect(keys("cook", "kitchen", [rosa])).toEqual([]);
   });
   it("gives a nurse the group chats only", () => expect(keys("nurse", "nurse", [rosa, miko])).toEqual(["g_miko", "g_rosa"]));
   it("gives an adult patient the group and their own doctors", () => expect(keys("rosa", "patient", [rosa])).toEqual(["g_rosa", "p_rosa_doc_rosa"]));

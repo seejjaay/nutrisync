@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FOODS } from "./foods";
-import { allergyHits, asNeededOn, cleanRoutine, dueOn, entryState, groupDay, nutrition, type Routine, weekday } from "./routine";
+import { allergyHits, asNeededOn, beforePlan, cleanRoutine, dueOn, entryState, groupDay, nutrition, type Routine, weekday } from "./routine";
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const food = (key: string) => FOODS.find((f) => f.id === key)!;
@@ -29,6 +29,19 @@ describe("what is due", () => {
   });
   it("keeps as-needed medicines apart", () => {
     expect(asNeededOn(routine, MONDAY).map((m) => m.name)).toEqual(["Salbutamol"]);
+  });
+});
+
+describe("the first day of a plan", () => {
+  const first = { version: 1, publishedAt: "2026-12-28T06:30:00Z" }; // 2:30 PM in Manila
+  it("expects nothing from before the plan reached the patient", () => {
+    expect(beforePlan("2026-12-28", "07:00", first)).toBe(true);
+    expect(beforePlan("2026-12-28", "15:00", first)).toBe(false);
+    expect(beforePlan("2026-12-29", "07:00", first)).toBe(false);
+  });
+  it("does not apply to later versions or a missing plan", () => {
+    expect(beforePlan("2026-12-28", "07:00", { ...first, version: 2 })).toBe(false);
+    expect(beforePlan("2026-12-28", "07:00", null)).toBe(false);
   });
 });
 

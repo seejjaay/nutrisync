@@ -1,12 +1,13 @@
 import "server-only";
 import { manilaDate, manilaTime } from "./age";
+import { isAdmitted } from "./admissions";
 import { audit } from "./audit";
 import { db, rows } from "./db";
 import { canSee, foodAllergiesOf } from "./people";
 import { progressFor, snapshotOf, weekEnding, type Logged, type Progress, type Snapshot, type Version } from "./progress";
 import { swapsFor } from "./swaps";
 import {
-  asNeededOn, cleanRoutine, dueOn, emptyRoutine, foodById, type FoodEntry, type Item, type MedicineItem, type Routine,
+  allergyHits, asNeededOn, beforePlan, cleanRoutine, dietOf, dueOn, emptyRoutine, foodById, type FoodEntry, type Item, type MedicineItem, type Routine,
 } from "./routine";
 import { isStaff } from "./rules";
 import type { Result, Viewer } from "./types";
@@ -50,6 +51,8 @@ export type Entry = {
   alternative: Alternative | null;
   /** The approved alternative is being used today. */
   usingAlternative: boolean;
+  /** From before the first plan reached them: shown nowhere as late or missed. */
+  early: boolean;
 };
 
 export type Day = {
@@ -127,7 +130,8 @@ export async function saveRoutine(
   if (!(await mayEdit(viewer, patientId))) return { ok: false, error: "You don't have access to change this routine." };
   const checked = cleanRoutine(input, await foodAllergiesOf(viewer, patientId));
   if (!checked.ok) return checked;
-  if (publish && !checked.routine.items.length) return { ok: false, error: "Add at least one meal or medicine before publishing." };
+  // Someone fed only by mouth needs something to eat or take; a tube or IV plan can stand on its own.
+  if (publish && !checked.routine.items.length && dietOf(checked.routine).feeding.join() === "oral") return { ok: false, error: "Add at least one meal or medicine before publishing." };
   if (!Number.isInteger(revision) || revision < 0) return { ok: false, error: "Reload the page and try again." };
 
   const saved = rows(await db().rpc("save_routine", {
@@ -190,6 +194,7 @@ export async function getDay(viewer: Viewer, patientId: string, at = new Date())
       done: !!log, markedBy: log?.marked_by_name ?? "", reported: mine.length > 0,
       foods: mealFoods(item, time), alternative: item.kind === "medicine" ? item.alternative : null,
       usingAlternative: item.kind === "medicine" && mine.some((r) => !!r.swap),
+      early: !log && beforePlan(date, time, published),
     };
   });
   const asNeeded = asNeededOn(routine, date).map((item) => {
@@ -205,7 +210,7 @@ export async function getDay(viewer: Viewer, patientId: string, at = new Date())
     if (entries.some((e) => e.itemId === log.item_id && e.time === log.due_time)) continue;
     if (asNeeded.some((a) => a.itemId === log.item_id)) continue;
     const { kind, title, detail, note } = log.snapshot;
-    entries.push({ itemId: log.item_id, time: log.due_time, kind, title, detail, note, done: true, markedBy: log.marked_by_name, reported: false, foods: [], alternative: null, usingAlternative: false });
+    entries.push({ itemId: log.item_id, time: log.due_time, kind, title, detail, note, done: true, markedBy: log.marked_by_name, reported: false, foods: [], alternative: null, usingAlternative: false, early: false });
   }
   entries.sort((a, b) => a.time.localeCompare(b.time) || a.title.localeCompare(b.title));
   return { date, now: manilaTime(at), published: !!published, entries, asNeeded };
@@ -213,6 +218,10 @@ export async function getDay(viewer: Viewer, patientId: string, at = new Date())
 
 const NOT_DUE = { ok: false as const, error: "That isn't on today's routine any more. Reload the page." };
 const NO_ACCESS = { ok: false as const, error: "You don't have access to do that." };
+
+/** In hospital, staff do the marking, so the same dose is never recorded twice. */
+const IN_HOSPITAL = { ok: false as const, error: "While you're in hospital, your nurses record meals and medicines." };
+const staffOnly = async (viewer: Viewer, patientId: string) => !isStaff(viewer.role) && isAdmitted(viewer.clinicId, patientId);
 
 /** The item on today's routine that something is being said about. */
 async function todays(viewer: Viewer, patientId: string, itemId: string, time: string) {
@@ -229,9 +238,19 @@ async function todays(viewer: Viewer, patientId: string, itemId: string, time: s
 export async function mark(viewer: Viewer, patientId: string, itemId: string, time: string): Promise<Result> {
   const found = await todays(viewer, patientId, itemId, time);
   if (!found) return NO_ACCESS;
+  if (await staffOnly(viewer, patientId)) return IN_HOSPITAL;
   const { day, item, entry, needed } = found;
   const target = time === "now" ? needed : entry;
   if (!target || !item) return NOT_DUE;
+  // The patient page must not be a way round a held or unsafe meal on the ward.
+  if (item.kind === "meal" && (await isAdmitted(viewer.clinicId, patientId))) {
+    const held = rows(await db().from("meal_holds").select("id").eq("clinic_id", viewer.clinicId).eq("patient_id", patientId)
+      .eq("item_id", itemId).eq("due_date", day.date).is("released_at", null));
+    if (held.length) return { ok: false, error: "This meal is on hold. Release it first." };
+    const allergies = await foodAllergiesOf(viewer, patientId);
+    const unsafe = item.foods.some((e) => { const food = foodById(e.foodId); return !!food && allergyHits(food, allergies).length > 0; });
+    if (unsafe) return { ok: false, error: "This meal has a food the patient is allergic to. Change the plan first." };
+  }
   const slot = time === "now" ? NEEDED : time;
   const swaps = rows(await db().from("reports").select("item_id, due_time, food_id, swap")
     .eq("patient_id", patientId).eq("item_id", itemId).eq("due_date", day.date).eq("due_time", slot)) as unknown as ReportRow[];
@@ -248,6 +267,7 @@ export async function mark(viewer: Viewer, patientId: string, itemId: string, ti
 /** Takes back a mark made today. Earlier days can't be changed. */
 export async function unmark(viewer: Viewer, patientId: string, itemId: string, time: string): Promise<Result> {
   if (!(await canSee(viewer, patientId))) return NO_ACCESS;
+  if (await staffOnly(viewer, patientId)) return IN_HOSPITAL;
   rows(await db().from("logs").delete()
     .eq("clinic_id", viewer.clinicId).eq("patient_id", patientId).eq("item_id", itemId)
     .eq("due_date", manilaDate()).eq("due_time", time));
@@ -263,6 +283,7 @@ export async function report(
 ): Promise<Result> {
   const found = await todays(viewer, patientId, itemId, time);
   if (!found) return NO_ACCESS;
+  if (await staffOnly(viewer, patientId)) return IN_HOSPITAL;
   const { day, item, entry, needed } = found;
   if (!item || (time === NEEDED ? !needed : !entry)) return NOT_DUE;
   if (entry?.done) return { ok: false, error: "That is already marked done. Undo it first." };
@@ -300,6 +321,7 @@ export async function report(
 /** "I found it after all": takes back a report made today. */
 export async function unreport(viewer: Viewer, patientId: string, itemId: string, time: string, foodId: string): Promise<Result> {
   if (!(await canSee(viewer, patientId))) return NO_ACCESS;
+  if (await staffOnly(viewer, patientId)) return IN_HOSPITAL;
   rows(await db().from("reports").delete()
     .eq("clinic_id", viewer.clinicId).eq("patient_id", patientId).eq("item_id", itemId)
     .eq("due_date", manilaDate()).eq("due_time", time).eq("food_id", foodId));
@@ -311,10 +333,11 @@ export async function loadProgress(clinicId: string, patientIds: string[], at = 
   if (!patientIds.length) return new Map();
   const today = manilaDate(at);
   const from = weekEnding(today)[0];
-  const [versionRows, logRows, reportRows] = await Promise.all([
+  const [versionRows, logRows, reportRows, stepRows] = await Promise.all([
     db().from("routine_versions").select("patient_id, content, published_at").eq("clinic_id", clinicId).in("patient_id", patientIds).order("version"),
     db().from("logs").select("patient_id, item_id, due_date, due_time, snapshot").eq("clinic_id", clinicId).in("patient_id", patientIds).gte("due_date", from),
     db().from("reports").select("patient_id, item_id, due_date, due_time").eq("clinic_id", clinicId).in("patient_id", patientIds).gte("due_date", from).is("swap", null),
+    db().from("meal_steps").select("patient_id, item_id, due_date").eq("clinic_id", clinicId).in("patient_id", patientIds).gte("due_date", from).not("not_eaten_at", "is", null),
   ]);
   const versions = rows(versionRows);
   const logs = rows(logRows);
@@ -324,6 +347,7 @@ export async function loadProgress(clinicId: string, patientIds: string[], at = 
     now: manilaTime(at),
     versions: versions.filter((v) => v.patient_id === id).map((v): Version => ({ routine: v.content as Routine, publishedAt: v.published_at })),
     logs: logs.filter((l) => l.patient_id === id).map((l): Logged => ({ itemId: l.item_id, date: l.due_date, time: l.due_time, snapshot: l.snapshot as Snapshot })),
+    notEaten: rows(stepRows).filter((s) => s.patient_id === id).map((s) => ({ itemId: s.item_id, date: s.due_date })),
     unavailable: reports.filter((r) => r.patient_id === id).map((r) => ({ itemId: r.item_id, date: r.due_date, time: r.due_time })),
   })]));
 }

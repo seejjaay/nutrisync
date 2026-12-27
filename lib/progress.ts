@@ -26,8 +26,10 @@ export function weekEnding(today: string): string[] {
 }
 
 /** `versions` oldest first. `unavailable` marks items the patient reported they couldn't get. */
-export function progressFor({ versions, logs, unavailable, today, now }: {
+export function progressFor({ versions, logs, unavailable, notEaten = [], today, now }: {
   versions: Version[]; logs: Logged[]; unavailable: { itemId: string; date: string; time: string }[]; today: string; now: string;
+  /** Meals a nurse recorded as not eaten: they count, but they aren't unmarked. */
+  notEaten?: { itemId: string; date: string; time?: string }[];
 }): Progress {
   const published = versions.map((v) => ({ routine: v.routine, date: manilaDate(new Date(v.publishedAt)), time: manilaTime(new Date(v.publishedAt)) }));
   const first = published[0];
@@ -69,7 +71,7 @@ export function progressFor({ versions, logs, unavailable, today, now }: {
         total.due += 1;
         if (row.done) total.done += 1;
       }
-      if (!row.done) missed.push({ date, time: row.time, title: row.title, kind: row.kind, unavailable: gone.has(key(row.itemId, date, row.time)) });
+      if (!row.done && !notEaten.some((n) => n.itemId === row.itemId && n.date === date)) missed.push({ date, time: row.time, title: row.title, kind: row.kind, unavailable: gone.has(key(row.itemId, date, row.time)) });
     }
     const { calories, sugarG, sodiumMg } = nutrition(done.flatMap((l) => l.snapshot.foods ?? []));
     return { date, ...count, eaten: { calories, sugarG, sodiumMg } };

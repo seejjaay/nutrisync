@@ -1,4 +1,5 @@
 // The routine itself and the rules about it. Safe to use in the browser and on the server.
+import { manilaDate, manilaTime } from "./age";
 import { FOODS, type Food } from "./foods";
 
 export const MEALS = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
@@ -7,6 +8,8 @@ export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as co
 /** An item is late this long after its time. */
 export const LATE_AFTER_MINUTES = 60;
 
+export const FEEDING_LABEL = { oral: "By mouth", tube: "Tube (enteral)", iv: "IV (parenteral)" } as const;
+export type Feeding = keyof typeof FEEDING_LABEL;
 export type FoodEntry = { foodId: string; servings: number };
 type Common = { id: string; days: number[]; start: string; end: string; note: string };
 export type MealItem = Common & { kind: "meal"; meal: (typeof MEALS)[number]; time: string; foods: FoodEntry[] };
@@ -23,7 +26,17 @@ export type MedicineItem = Common & {
 };
 export type Item = MealItem | MedicineItem;
 export type Targets = { calories: number | null; sugarG: number | null; sodiumMg: number | null };
-export type Routine = { prescribedBy: string; prescribedOn: string; notes: string; targets: Targets; items: Item[] };
+export type Routine = {
+  prescribedBy: string; prescribedOn: string; notes: string; targets: Targets; items: Item[];
+  /** Plans saved before the hospital version have none of these three. */
+  diet?: string; restrictions?: string[]; feeding?: Feeding[];
+};
+
+export const dietOf = (routine: Routine) => ({
+  diet: routine.diet ?? "",
+  restrictions: routine.restrictions ?? [],
+  feeding: routine.feeding ?? (["oral"] as Feeding[]),
+});
 
 export const emptyRoutine = (): Routine => ({
   prescribedBy: "", prescribedOn: "", notes: "", targets: { calories: null, sugarG: null, sodiumMg: null }, items: [],
@@ -61,6 +74,13 @@ export const asNeededOn = (routine: Routine, date: string) =>
   routine.items.filter((i): i is MedicineItem => i.kind === "medicine" && i.asNeeded && active(i, date));
 
 export const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** Due earlier on the very day the first plan reached the patient, so never actually expected of anyone. */
+export function beforePlan(date: string, time: string, published: { version: number; publishedAt: string } | null): boolean {
+  if (!published || published.version !== 1) return false;
+  const at = new Date(published.publishedAt);
+  return manilaDate(at) === date && time < manilaTime(at);
+}
 
 export type State = "done" | "late" | "due" | "upcoming";
 
@@ -203,6 +223,17 @@ export function cleanRoutine(input: unknown, foodAllergies: string[]): { ok: tru
     const targets = (raw.targets ?? {}) as Record<string, unknown>;
     const prescribedOn = line(raw.prescribedOn, 10);
     need(!prescribedOn || isDate(prescribedOn), "Check the prescription date.");
+
+    const order = Object.keys(FEEDING_LABEL) as Feeding[];
+    const chosen = raw.feeding === undefined ? ["oral"] : raw.feeding;
+    need(Array.isArray(chosen) && chosen.length && chosen.every((f) => order.includes(f)), "Choose how the patient is fed.");
+    const feeding = order.filter((f) => chosen.includes(f));
+    need(feeding.includes("oral") || !items.some((i) => i.kind === "meal"), "Meals need \"By mouth\". Remove the meals, or add it.");
+    const seen = new Set<string>();
+    const restrictions = (Array.isArray(raw.restrictions) ? raw.restrictions : [])
+      .map((r) => line(r, 60))
+      .filter((r) => r && !seen.has(r.toLowerCase()) && !!seen.add(r.toLowerCase()))
+      .slice(0, 12);
     return {
       ok: true,
       routine: {
@@ -215,6 +246,9 @@ export function cleanRoutine(input: unknown, foodAllergies: string[]): { ok: tru
           sodiumMg: target(targets.sodiumMg, 10000, "sodium"),
         },
         items,
+        diet: line(raw.diet, 80),
+        restrictions,
+        feeding,
       },
     };
   } catch (error) {

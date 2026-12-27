@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { RoutineBuilder } from "@/components/routine-builder";
 import { Allergies, PageHead } from "@/components/ui";
 import { manilaDate } from "@/lib/age";
+import { CLINICAL } from "@/lib/rules";
 import { dateTime } from "@/lib/format";
 import { path } from "@/lib/mode";
 import { getPatient } from "@/lib/people";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Routine builder" };
 
 export default async function BuilderPage({ params }: PageProps<"/[mode]/patients/[id]/routine">) {
   const mode = await pageMode(params);
-  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
+  const viewer = await requireViewer(mode, CLINICAL);
   const { id } = await params;
   const patient = await getPatient(viewer, id);
   const editor = patient && (await getEditor(viewer, id));

@@ -48,7 +48,7 @@ export async function endSession(token: string | undefined) {
 }
 
 type AccountRow = {
-  id: string; clinic_id: string; kind: Mode; role: Role; name: string; email: string | null;
+  id: string; clinic_id: string; kind: Mode; role: Role; name: string; email: string | null; ward_id: string | null;
   patients: { birth_date: string } | { birth_date: string }[] | null;
 };
 
@@ -56,14 +56,14 @@ type AccountRow = {
 export async function viewerFromToken(mode: Mode, token: string | undefined): Promise<Viewer | null> {
   if (!token || (mode === "demo" && !demoEnabled())) return null;
   const { data, error } = await db().from("sessions")
-    .select("expires_at, accounts(id, clinic_id, kind, role, name, email, patients(birth_date))")
+    .select("expires_at, accounts(id, clinic_id, kind, role, name, email, ward_id, patients(birth_date))")
     .eq("token_hash", hash(token)).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data || new Date(data.expires_at) <= new Date()) return null;
   const a = data.accounts as unknown as AccountRow | null;
   if (!a || a.kind !== mode) return null;
   const born = [a.patients].flat()[0]?.birth_date;
-  return { accountId: a.id, clinicId: a.clinic_id, kind: a.kind, role: a.role, name: a.name, email: a.email, child: !!born && !isAdult(born) };
+  return { accountId: a.id, clinicId: a.clinic_id, kind: a.kind, role: a.role, name: a.name, email: a.email, child: !!born && !isAdult(born), wardId: a.ward_id };
 }
 
 export const attemptKey = (email: string) => hash(`signin:${email.trim().toLowerCase()}`);
@@ -181,12 +181,13 @@ export async function acceptInvite(mode: Mode, token: string, password: string |
 }
 
 /** Who the demo picker offers: everyone in the visitor's own copy, or the sample people before they have one. */
-export async function demoAccounts(currentToken?: string): Promise<{ pick: string; name: string; role: Role; current: boolean; child: boolean }[]> {
+export async function demoAccounts(currentToken?: string): Promise<{ pick: string; name: string; role: Role; current: boolean; child: boolean; ward: string }[]> {
   const current = await viewerFromToken("demo", currentToken);
-  if (!current) return DEMO_PEOPLE.map((p) => ({ pick: p.persona, name: p.name, role: p.role, current: false, child: p.persona === "miko" }));
-  const found = rows(await db().from("accounts").select("id, name, role, patients(birth_date)").eq("clinic_id", current.clinicId).order("created_at").order("name"));
+  if (!current) return DEMO_PEOPLE.map((p) => ({ pick: p.persona, name: p.name, role: p.role, current: false, child: p.persona === "miko", ward: p.ward ?? "" }));
+  const found = rows(await db().from("accounts").select("id, name, role, patients(birth_date), wards(name)").eq("clinic_id", current.clinicId).order("created_at").order("name"));
   return found.map((a) => {
     const born = [a.patients as AccountRow["patients"]].flat()[0]?.birth_date;
-    return { pick: a.id, name: a.name, role: a.role as Role, current: a.id === current.accountId, child: !!born && !isAdult(born) };
+    const ward = [a.wards as unknown as { name: string } | { name: string }[] | null].flat()[0]?.name ?? "";
+    return { pick: a.id, name: a.name, role: a.role as Role, current: a.id === current.accountId, child: !!born && !isAdult(born), ward };
   });
 }

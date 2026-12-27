@@ -81,6 +81,35 @@ const ART: Record<Look, { back: string; draw: React.ReactNode }> = {
       </>
     ),
   },
+  dietitian: {
+    back: "#e3f3d8",
+    draw: (
+      <>
+        <path d={body} fill="#fff" />
+        <path d="M26 46l6 13 6-13Z" fill="#3f9d6b" />
+        <circle cx="32" cy="12" r="6.500" fill="#5a3426" />
+        <Head />
+        <path d="M19 28c-2-10 5-16 13-16s15 6 13 16c-3-2-4-6-4-8-5 3-12 4-18 1-1 2-2 4-4 7Z" fill="#5a3426" />
+        <Face />
+        <path d="M41 52c3-3 7-2 7 2s-3 6-5 6-5-2-5-5c1-2 2-3 3-3Z" fill="#e4524f" />
+        <path d="M43 52c0-2 1-3 2-4" fill="none" stroke="#2f7d5d" strokeWidth="1.600" strokeLinecap="round" />
+      </>
+    ),
+  },
+  kitchen: {
+    back: "#ffe0d1",
+    draw: (
+      <>
+        <path d={body} fill="#fff" />
+        <path d="M22 52h20v12H22Z" fill="#f08a3c" />
+        <Head />
+        <path d="M20 25c1-6 6-8 12-8s11 2 12 8c-4-1-8-2-12-2s-8 1-12 2Z" fill="#3a2430" />
+        <path d="M21 21c-5-1-6-9 1-10 1-5 8-6 10-2 3-4 10-3 10 2 7 1 6 9 1 10Z" fill="#fff" stroke="#e8d3c6" strokeWidth="1.200" />
+        <Face />
+        <circle cx="32" cy="57" r="2" fill="#fff" />
+      </>
+    ),
+  },
   caregiver: {
     back: "#ece5fb",
     draw: (

@@ -15,6 +15,8 @@ const ICONS = {
   progress: "M5 20v-8M12 20V5M19 20v-5M3 20h18",
   messages: "M4 5h16v11H9l-5 4ZM8 9h8M8 12h5",
   alerts: "M6 17v-6a6 6 0 1 1 12 0v6l2 2H4ZM10 21h4",
+  station: "M3 21h18M5 21V7l7-4 7 4v14M12 9v6M9 12h6",
+  tray: "M3 17h18M5 17a7 7 0 0 1 14 0M12 7v3",
   team: "M9 4H6v17h12V4h-3M9 3h6v3H9zM12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 17c.6-2.4 5.4-2.4 6 0",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 21c0-4 3-6 7-6s7 2 7 6",
 };
@@ -24,6 +26,8 @@ type Item = { to: string; label: string; icon: keyof typeof ICONS };
 const HOME_ITEMS: Record<Role, Item[]> = {
   doctor: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/messages", label: "Messages", icon: "messages" }, { to: "/team", label: "Team", icon: "team" }],
   nurse: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/messages", label: "Messages", icon: "messages" }],
+  dietitian: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/messages", label: "Messages", icon: "messages" }],
+  kitchen: [{ to: "/kitchen", label: "Kitchen", icon: "tray" }],
   patient: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "My routine", icon: "routine" }, { to: "/progress", label: "Progress", icon: "progress" }, { to: "/messages", label: "Messages", icon: "messages" }],
   caregiver: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "Routine", icon: "routine" }, { to: "/progress", label: "Progress", icon: "progress" }, { to: "/messages", label: "Messages", icon: "messages" }],
 };
@@ -34,15 +38,18 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => (
   </svg>
 );
 
-export function Shell({ mode, name, role, look, badges, children }: {
+export function Shell({ mode, name, role, look, badges, station, children }: {
   mode: Mode; name: string; role: Role; look: Look;
+  /** A nurse assigned to a ward has a station of their own. */
+  station: boolean;
   /** What is waiting, by menu address. */
   badges: Record<string, number>;
   children: React.ReactNode;
 }) {
   const here = withoutMode(usePathname());
   // Patients under 18 have no messages. Account sits behind the picture on phones, so the bottom menu stays roomy.
-  const main = HOME_ITEMS[role].filter((i) => !(i.to === "/messages" && look === "child"));
+  const home: Item[] = station ? [{ to: "/station", label: "Station", icon: "station" }, ...HOME_ITEMS[role].filter((i) => i.to !== "/team")] : HOME_ITEMS[role];
+  const main = home.filter((i) => !(i.to === "/messages" && look === "child"));
   const items: Item[] = [...main, { to: "/account", label: "Account", icon: "user" }];
   const count = (to: string) => badges[to] ?? 0;
 

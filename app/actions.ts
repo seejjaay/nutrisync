@@ -3,19 +3,26 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
+import * as admissions from "@/lib/admissions";
 import * as alerts from "@/lib/alerts";
 import * as auth from "@/lib/auth";
 import * as chat from "@/lib/chat";
 import { demoEnabled, isMode, path, type Mode } from "@/lib/mode";
+import * as meals from "@/lib/meals";
 import * as people from "@/lib/people";
 import * as referrals from "@/lib/referrals";
 import * as routines from "@/lib/routines";
-import { HOME } from "@/lib/rules";
+import { CLINICAL, homeFor } from "@/lib/rules";
 import { clearSession, origin, readToken, requireViewer, setSession, signInPath } from "@/lib/session";
 
 // Every export here can be called by anyone with any arguments, so each one checks the session itself.
 
 export type FormState = { ok?: boolean; error?: string; message?: string; link?: string; qr?: string };
+
+const home = async (mode: Mode, token: string) => {
+  const viewer = await auth.viewerFromToken(mode, token);
+  return viewer ? homeFor(viewer) : "/";
+};
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "");
 const done = (message: string): FormState => {
@@ -33,7 +40,7 @@ export async function signIn(mode: Mode, form: FormData): Promise<FormState> {
   if (!result.ok) return { error: result.error };
   await auth.endSession(await readToken("real"));
   await setSession("real", result.token);
-  redirect(HOME[result.role]);
+  redirect(await home("real", result.token));
 }
 
 export async function signOut(mode: Mode) {
@@ -48,14 +55,14 @@ export async function openDemo(pick: string) {
   const result = await auth.demoSignIn(String(pick), await readToken("demo"));
   if (!result) redirect("/demo");
   await setSession("demo", result.token);
-  redirect(path("demo", HOME[result.role]));
+  redirect(path("demo", await home("demo", result.token)));
 }
 
 export async function resetDemo() {
   const viewer = await requireViewer("demo");
   const result = await auth.resetDemo(viewer);
   await setSession("demo", result.token);
-  redirect(path("demo", HOME[result.role]));
+  redirect(path("demo", await home("demo", result.token)));
 }
 
 export async function acceptInvite(mode: Mode, token: string, form: FormData): Promise<FormState> {
@@ -65,11 +72,11 @@ export async function acceptInvite(mode: Mode, token: string, form: FormData): P
   const result = await auth.acceptInvite(mode, String(token), password);
   if (!result.ok) return { error: result.error };
   await setSession(mode, result.token);
-  redirect(path(mode, HOME[result.role]));
+  redirect(path(mode, await home(mode, result.token)));
 }
 
 export async function createLink(mode: Mode, accountId: string): Promise<FormState> {
-  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
+  const viewer = await requireViewer(mode, CLINICAL);
   const result = await auth.createInvite(viewer, String(accountId));
   if (!result.ok) return { error: result.error };
   const link = `${await origin()}${path(mode, `/invite/${result.token}`)}`;
@@ -77,7 +84,7 @@ export async function createLink(mode: Mode, accountId: string): Promise<FormSta
 }
 
 export async function addPatient(mode: Mode, form: FormData): Promise<FormState> {
-  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
+  const viewer = await requireViewer(mode, CLINICAL);
   const result = await people.addPatient(viewer, {
     name: text(form, "name"),
     email: text(form, "email"),
@@ -89,7 +96,7 @@ export async function addPatient(mode: Mode, form: FormData): Promise<FormState>
 }
 
 export async function addCaregiver(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
-  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
+  const viewer = await requireViewer(mode, CLINICAL);
   const result = await people.addCaregiver(viewer, String(patientId), {
     name: text(form, "name"), email: text(form, "email"), relation: text(form, "relation"),
   });
@@ -97,20 +104,20 @@ export async function addCaregiver(mode: Mode, patientId: string, form: FormData
 }
 
 export async function addToCareTeam(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
-  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
+  const viewer = await requireViewer(mode, CLINICAL);
   const result = await people.addToCareTeam(viewer, String(patientId), text(form, "staffId"));
   return result.ok ? done("Care team updated") : { error: result.error };
 }
 
 export async function addStaff(mode: Mode, form: FormData): Promise<FormState> {
   const viewer = await requireViewer(mode, ["doctor"]);
-  const role = text(form, "role") === "doctor" ? "doctor" : "nurse";
+  const role = people.STAFF_ROLES.find((r) => r === text(form, "role")) ?? "nurse";
   const result = await people.addStaff(viewer, { name: text(form, "name"), email: text(form, "email"), role });
   return result.ok ? done(`${text(form, "name").trim()} added`) : { error: result.error };
 }
 
 export async function saveRoutine(mode: Mode, patientId: string, revision: number, routine: unknown, publish: boolean) {
-  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
+  const viewer = await requireViewer(mode, CLINICAL);
   const result = await routines.saveRoutine(viewer, String(patientId), revision, routine, publish === true);
   if (result.ok) revalidatePath("/", "layout");
   return result;
@@ -145,7 +152,7 @@ export async function takeBackReport(mode: Mode, patientId: string, itemId: stri
 }
 
 export async function markReportSeen(mode: Mode, reportId: number): Promise<FormState> {
-  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
+  const viewer = await requireViewer(mode, CLINICAL);
   const result = await alerts.markSeen(viewer, Number(reportId));
   revalidatePath("/", "layout");
   return result.ok ? { ok: true } : { error: result.error };
@@ -200,4 +207,68 @@ export async function cancelReferral(mode: Mode, id: string): Promise<FormState>
 
 export async function markNoteSeen(mode: Mode, id: string): Promise<FormState> {
   return answer(await referrals.markNoteSeen(await requireViewer(mode, ["doctor"]), String(id)));
+}
+
+export async function addWard(mode: Mode, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, ["doctor"]);
+  return answer(await admissions.addWard(viewer, text(form, "name")), "Ward added");
+}
+
+export async function setNurseWard(mode: Mode, nurseId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, ["doctor"]);
+  return answer(await admissions.setNurseWard(viewer, String(nurseId), text(form, "ward") || null), "Station saved");
+}
+
+export async function admitPatient(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, CLINICAL);
+  return answer(await admissions.admit(viewer, String(patientId), text(form, "ward"), text(form, "room")), "Admitted. The ward can confirm arrival.");
+}
+
+export async function transferPatient(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, CLINICAL);
+  return answer(await admissions.transfer(viewer, String(patientId), text(form, "ward"), text(form, "room")), "Saved");
+}
+
+export async function cancelTransfer(mode: Mode, patientId: string): Promise<FormState> {
+  return answer(await admissions.cancelTransfer(await requireViewer(mode, CLINICAL), String(patientId)));
+}
+
+export async function dischargePatient(mode: Mode, patientId: string): Promise<FormState> {
+  return answer(await admissions.discharge(await requireViewer(mode, CLINICAL), String(patientId)));
+}
+
+export async function confirmArrival(mode: Mode, admissionId: string): Promise<FormState> {
+  return answer(await admissions.confirmArrival(await requireViewer(mode, ["nurse"]), String(admissionId)));
+}
+
+export async function saveAllergies(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, CLINICAL);
+  return answer(await people.updateAllergies(viewer, String(patientId), text(form, "food").split(","), text(form, "medicine")), "Allergies saved");
+}
+
+/** One meal on the station or kitchen screen. The reference carries what the person was looking at. */
+export async function mealStep(mode: Mode, step: "ready" | "checked" | "eaten", ref: meals.MealRef): Promise<FormState> {
+  const viewer = await requireViewer(mode);
+  const run = step === "ready" ? meals.markReady : step === "checked" ? meals.markChecked : meals.markEaten;
+  return answer(await run(viewer, ref));
+}
+
+export async function mealNotEaten(mode: Mode, ref: meals.MealRef, reason: string): Promise<FormState> {
+  return answer(await meals.markNotEaten(await requireViewer(mode), ref, String(reason)));
+}
+
+export async function mealProblem(mode: Mode, ref: meals.MealRef, kind: string, detail: string): Promise<FormState> {
+  return answer(await meals.holdMeal(await requireViewer(mode), ref, String(kind), String(detail)));
+}
+
+export async function holdReply(mode: Mode, holdId: string, body: string): Promise<FormState> {
+  return answer(await meals.replyToHold(await requireViewer(mode), String(holdId), String(body)));
+}
+
+export async function holdRelease(mode: Mode, holdId: string): Promise<FormState> {
+  return answer(await meals.releaseHold(await requireViewer(mode, CLINICAL), String(holdId)));
+}
+
+export async function trayCleared(mode: Mode, id: number): Promise<FormState> {
+  return answer(await meals.clearCancelled(await requireViewer(mode, ["kitchen"]), Number(id)));
 }

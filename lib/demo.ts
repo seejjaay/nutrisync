@@ -3,11 +3,12 @@ import { manilaDate } from "./age";
 import { db, rows } from "./db";
 import { seedChat } from "./demo-chat";
 import { seedHistory } from "./demo-history";
+import { seedHospital } from "./demo-hospital";
 import { sampleRoutines } from "./demo-routines";
 import type { Role } from "./types";
 
 /** The sample people every demo copy starts with. All fictional. */
-export const DEMO_PEOPLE: { persona: string; name: string; role: Role }[] = [
+export const DEMO_PEOPLE: { persona: string; name: string; role: Role; ward?: string }[] = [
   { persona: "dr-reyes", name: "Dr. Elena Reyes", role: "doctor" },
   { persona: "nurse-carla", name: "Carla Mendoza, RN", role: "nurse" },
   { persona: "rosa", name: "Rosa Dela Cruz", role: "patient" },
@@ -15,6 +16,15 @@ export const DEMO_PEOPLE: { persona: string; name: string; role: Role }[] = [
   { persona: "miko", name: "Miko Aquino", role: "patient" },
   { persona: "ramon", name: "Ramon Aquino", role: "caregiver" },
   { persona: "dr-villanueva", name: "Dr. Marco Villanueva", role: "doctor" },
+  { persona: "dr-sy", name: "Dr. Anna Sy", role: "doctor" },
+  { persona: "nurse-joy", name: "Joy Santos, RN", role: "nurse", ward: "Ward 3A" },
+  { persona: "nurse-ben", name: "Ben Cruz, RN", role: "nurse", ward: "Ward 3B" },
+  { persona: "dietitian", name: "Maria Lim, RND", role: "dietitian" },
+  { persona: "kitchen", name: "Dante Ramos", role: "kitchen" },
+  { persona: "teresa", name: "Teresa Navarro", role: "patient" },
+  { persona: "andres", name: "Andres Bautista", role: "patient" },
+  { persona: "grace", name: "Grace Tolentino", role: "patient" },
+  { persona: "noel", name: "Noel Garcia", role: "patient" },
 ];
 
 const KEEP_DAYS = 14;
@@ -81,5 +91,6 @@ export async function seedDemo(): Promise<string> {
     reason: "A second look at the sugar and blood pressure plan.",
     times: [at(2, "10:00"), at(3, "14:00"), at(5, "09:30")],
   }));
+  await seedHospital(clinic_id, Object.fromEntries(DEMO_PEOPLE.map((p) => [p.persona, { id: id(p.persona), name: p.name }])));
   return clinic_id;
 }

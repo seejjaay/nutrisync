@@ -20,6 +20,7 @@ export type Thread = {
 export const MAX_MESSAGE = 1000;
 
 export function threadsFor(viewer: { accountId: string; role: Role }, patients: ChatPatient[]): Thread[] {
+  if (viewer.role === "kitchen") return [];
   return patients.flatMap((patient) => {
     const isPatient = viewer.role === "patient";
     // No messaging at all for a patient under 18; their caregiver handles it.
@@ -34,7 +35,7 @@ export function threadsFor(viewer: { accountId: string; role: Role }, patients: 
       ({ key: `p_${patient.id}_${doctorId}_${memberId}`, kind: "private", patientId: patient.id, title, about });
 
     if (viewer.role === "nurse") return [group];
-    if (viewer.role === "doctor") {
+    if (viewer.role === "doctor" || viewer.role === "dietitian") {
       const people = [
         ...(patient.adult ? [{ id: patient.id, name: patient.name, about: "Patient" }] : []),
         ...patient.caregivers.map((c) => ({ id: c.id, name: c.name, about: `${patient.name}’s ${c.relation.toLowerCase()}` })),

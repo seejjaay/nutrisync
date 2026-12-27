@@ -8,13 +8,13 @@ export const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_S
 export async function enterAs(page: Page, name: RegExp) {
   await page.goto("/demo");
   await page.getByRole("button", { name }).click();
-  await expect(page).toHaveURL(/\/demo\/(patients|today)$/);
+  await expect(page).toHaveURL(/\/demo\/(patients|today|station|kitchen)$/);
 }
 
 export async function switchTo(page: Page, name: RegExp) {
   await page.getByRole("link", { name: "Switch account" }).click();
   await page.getByRole("button", { name }).click();
-  await expect(page).toHaveURL(/\/demo\/(patients|today)$/);
+  await expect(page).toHaveURL(/\/demo\/(patients|today|station|kitchen)$/);
 }
 
 /** Each test makes its own demo copy; this removes that one and no other. */

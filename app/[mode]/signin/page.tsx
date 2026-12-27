@@ -6,7 +6,7 @@ import { ActionForm } from "@/components/forms";
 import { Plate } from "@/components/art";
 import { Logo } from "@/components/ui";
 import { demoEnabled } from "@/lib/mode";
-import { HOME } from "@/lib/rules";
+import { homeFor } from "@/lib/rules";
 import { getViewer, pageMode } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -22,13 +22,14 @@ const STEP_COLORS = ["bg-lilac-tint text-lilac", "bg-mint-tint text-leaf", "bg-b
 export default async function SignInPage({ params }: PageProps<"/[mode]/signin">) {
   if ((await pageMode(params)) === "demo") redirect("/demo");
   const viewer = await getViewer("real");
-  if (viewer) redirect(HOME[viewer.role]);
+  if (viewer) redirect(homeFor(viewer));
 
   return (
     <main id="main" className="mx-auto grid min-h-dvh max-w-6xl content-center gap-10 px-5 py-10 lg:grid-cols-[1fr_26rem] lg:gap-16 lg:px-10 lg:py-6">
       <section className="self-center">
         <p className="mb-6 flex items-center gap-3 text-lead font-extrabold"><Logo size={40} />NutriSync</p>
         <h1>Know what to eat, and when to take it.</h1>
+        <p className="mt-3 text-lead text-muted">Connecting Patient Care Through Nutrition and Technology.</p>
         <Plate className="mt-4 w-48 lg:mt-6 lg:w-full lg:max-w-sm" />
         <ol className="mt-8 hidden gap-4 lg:grid">
           {STEPS.map(([n, title, detail]) => (

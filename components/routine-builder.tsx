@@ -7,8 +7,8 @@ import { clock } from "@/lib/format";
 import { MEDICINE_NAMES } from "@/lib/medicines";
 import type { Mode } from "@/lib/mode";
 import {
-  allergyHits, busiestDay, DAY_NAMES, foodById, itemDetail, itemTitle, MEALS, nutrition, TIMINGS,
-  type Item, type MealItem, type MedicineItem, type Routine,
+  allergyHits, busiestDay, DAY_NAMES, dietOf, FEEDING_LABEL, foodById, itemDetail, itemTitle, MEALS, nutrition, TIMINGS,
+  type Feeding, type Item, type MealItem, type MedicineItem, type Routine,
 } from "@/lib/routine";
 import { KindIcon } from "./art";
 
@@ -282,7 +282,7 @@ export function RoutineBuilder({ mode, patientId, foodAllergies, medicineAllergi
         })}
         <div className="flex flex-wrap gap-3">
           <button type="button" className="btn" onClick={() => add("medicine")}>＋ Add medicine</button>
-          <button type="button" className="btn" onClick={() => add("meal")}>＋ Add meal</button>
+          <button type="button" className="btn" disabled={!dietOf(routine).feeding.includes("oral")} onClick={() => add("meal")}>＋ Add meal</button>
         </div>
       </div>
 
@@ -312,6 +312,28 @@ export function RoutineBuilder({ mode, patientId, foodAllergies, medicineAllergi
             })}
           </dl>
           {total.partial && <p className="mt-3 text-small text-muted">Some foods have no sugar or sodium figure listed.</p>}
+        </section>
+
+        <section className="card grid gap-4" aria-labelledby="diet-title">
+          <h2 id="diet-title">Diet and feeding</h2>
+          <Field label="Prescribed diet" hint="Like Low salt or Diabetic.">
+            <input className="field" value={routine.diet ?? ""} maxLength={80} onChange={(e) => change({ ...routine, diet: e.target.value })} />
+          </Field>
+          <Field label="Restrictions" hint="Separate with commas, like Soft food, No added sugar.">
+            <input className="field" value={(routine.restrictions ?? []).join(", ")} onChange={(e) => change({ ...routine, restrictions: e.target.value.split(/,\s*/) })} />
+          </Field>
+          <fieldset>
+            <legend className="label">Feeding method</legend>
+            <div className="grid gap-2">
+              {(Object.keys(FEEDING_LABEL) as Feeding[]).map((f) => (
+                <label key={f} className="flex min-h-11 items-center gap-3 font-bold">
+                  <input type="checkbox" className="h-6 w-6 accent-berry" checked={dietOf(routine).feeding.includes(f)}
+                    onChange={(e) => change({ ...routine, feeding: e.target.checked ? [...dietOf(routine).feeding, f] : dietOf(routine).feeding.filter((x) => x !== f) })} />
+                  {FEEDING_LABEL[f]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </section>
 
         <details className="card">

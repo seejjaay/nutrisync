@@ -44,6 +44,12 @@ describe("the week so far", () => {
       ["2026-12-25", "Metformin 500 mg", false],
     ]);
   });
+  it("does not call a meal the nurse marked as not eaten unmarked", () => {
+    const w = progressFor({ versions, today: TODAY, now: "12:00", logs: [], unavailable: [], notEaten: [{ itemId: meal, date: "2026-12-26", time: "07:00" }] });
+    expect(w.missed.some((m) => m.date === "2026-12-26" && m.title === "Breakfast")).toBe(false);
+    expect(w.meals.due).toBe(2);
+    expect(w.meals.done).toBe(0);
+  });
   it("adds up what was eaten each day", () => {
     expect(week.days.at(-1)!.eaten.calories).toBeGreaterThan(0);
     expect(week.days.at(-3)!.eaten.calories).toBe(0);

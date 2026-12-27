@@ -4,7 +4,10 @@ import { KindIcon, Plate } from "@/components/art";
 import { ReferralCard } from "@/components/referral-card";
 import { SeenButton } from "@/components/seen-button";
 import { PageHead } from "@/components/ui";
+import { HoldThread } from "@/components/meal-actions";
 import { listAlerts } from "@/lib/alerts";
+import { HOLD_KINDS, listHolds } from "@/lib/meals";
+import { CLINICAL } from "@/lib/rules";
 import { clock, dateTime, firstName, shortDay } from "@/lib/format";
 import { path } from "@/lib/mode";
 import { listReferrals } from "@/lib/referrals";
@@ -14,20 +17,33 @@ export const metadata: Metadata = { title: "Alerts" };
 
 export default async function AlertsPage({ params }: PageProps<"/[mode]/alerts">) {
   const mode = await pageMode(params);
-  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
-  const [{ reports, missed }, referrals] = await Promise.all([listAlerts(viewer), listReferrals(viewer)]);
+  const viewer = await requireViewer(mode, CLINICAL);
+  const [{ reports, missed }, referrals, holds] = await Promise.all([listAlerts(viewer), listReferrals(viewer), listHolds(viewer)]);
   const notes = referrals.filter((r) => r.newNote);
 
   return (
     <>
       <PageHead title="Alerts" sub="What couldn’t be had, and what hasn’t been marked since yesterday" />
+      {!!holds.length && (
+        <section className="mb-6" aria-labelledby="holds-title">
+          <h2 id="holds-title" className="mb-3">Meals on hold</h2>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {holds.map((h) => (
+              <li key={h.id} className="grid gap-2">
+                <p className="font-extrabold"><Link href={path(mode, `/patients/${h.patientId}`)}>{h.patient}</Link> · {h.meal}, {shortDay(h.date)}</p>
+                <HoldThread mode={mode} meal={`${h.meal} for ${h.patient}`} canRelease hold={{ id: h.id, detail: h.detail, by: h.by, replies: h.replies, label: HOLD_KINDS[h.kind] }} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!!notes.length && (
         <section className="mb-6" aria-labelledby="notes-title">
           <h2 id="notes-title" className="mb-3">Referral notes</h2>
           <ul className="grid gap-3 lg:grid-cols-2">{notes.map((r) => <li key={r.id}><ReferralCard mode={mode} referral={r} /></li>)}</ul>
         </section>
       )}
-      {!reports.length && !missed.length ? (
+      {!reports.length && !missed.length && !holds.length ? (
         <section className="card py-8 text-center">
           <Plate className="mx-auto w-full max-w-xs" />
           <h2 className="mt-4">All caught up</h2>

@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { SESSION_DAYS, viewerFromToken } from "./auth";
 import { isMode, path, type Mode } from "./mode";
-import { HOME } from "./rules";
+import { homeFor } from "./rules";
 import type { Role, Viewer } from "./types";
 
 // Two separate cookies, so signing in to the demo never touches the real sign-in.
@@ -35,7 +35,7 @@ export async function requireViewer(mode: Mode, roles?: Role[]): Promise<Viewer>
   if (!isMode(mode)) notFound();
   const viewer = await getViewer(mode);
   if (!viewer) redirect(signInPath(mode));
-  if (roles && !roles.includes(viewer.role)) redirect(path(mode, HOME[viewer.role]));
+  if (roles && !roles.includes(viewer.role)) redirect(path(mode, homeFor(viewer)));
   return viewer;
 }
 

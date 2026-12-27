@@ -1,0 +1,110 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { confirmArrival, markDone } from "@/app/actions";
+import { ActionButton } from "@/components/action-button";
+import { KindIcon, Plate } from "@/components/art";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { TicketCard } from "@/components/ticket";
+import { Avatar, PageHead } from "@/components/ui";
+import { wardBoard } from "@/lib/admissions";
+import { clock } from "@/lib/format";
+import { stationMeals } from "@/lib/meals";
+import { path } from "@/lib/mode";
+import { FEEDING_LABEL } from "@/lib/routine";
+import { pageMode, requireViewer } from "@/lib/session";
+
+export const metadata: Metadata = { title: "Station" };
+
+export default async function StationPage({ params }: PageProps<"/[mode]/station">) {
+  const mode = await pageMode(params);
+  const viewer = await requireViewer(mode, ["nurse"]);
+  const [board, station] = await Promise.all([wardBoard(viewer), stationMeals(viewer)]);
+  if (!board || !station) redirect(path(mode, "/patients"));
+  const held = station.tickets.filter((t) => t.hold).length;
+
+  return (
+    <>
+      <AutoRefresh />
+      <PageHead title={`${board.ward.name} station`} sub={`${station.tickets.length} meal${station.tickets.length === 1 ? "" : "s"} due within the hour${held ? `, ${held} on hold` : ""}. Updates by itself.`} />
+
+      {!!board.incoming.length && (
+        <section className="mb-6" aria-labelledby="incoming-title">
+          <h2 id="incoming-title" className="mb-3">On the way</h2>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {board.incoming.map((p) => (
+              <li key={p.id} className="card card-tint flex flex-wrap items-center gap-4 !p-4">
+                <Avatar look="patient" />
+                <span className="min-w-40 flex-1 leading-tight">
+                  <span className="block font-extrabold">{p.name}</span>
+                  <span className="text-small text-muted">Room {p.room}{p.from && `, from ${p.from}`}</span>
+                </span>
+                <ActionButton action={confirmArrival.bind(null, mode, p.id)} label={`✓ Confirm ${p.name.split(" ")[0]} has arrived`} className="btn btn-primary" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-labelledby="due-title" className="mb-6">
+        <h2 id="due-title" className="mb-3">Meals due</h2>
+        {!station.tickets.length ? (
+          <div className="card py-8 text-center">
+            <Plate className="mx-auto w-full max-w-xs" />
+            <p className="mt-4 text-muted">Nothing due in the next hour. Meals appear here by themselves.</p>
+          </div>
+        ) : (
+          <ul className="grid gap-4 lg:grid-cols-2">
+            {station.tickets.map((t) => <li key={`${t.patientId}-${t.itemId}-${t.date}`}><TicketCard mode={mode} ticket={t} who="nurse" /></li>)}
+          </ul>
+        )}
+      </section>
+
+      {!!station.medicines.length && (
+        <section aria-labelledby="meds-title" className="mb-6">
+          <h2 id="meds-title" className="mb-3">Medicines due</h2>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {station.medicines.map((m) => (
+              <li key={`${m.patientId}-${m.itemId}-${m.time}`} className="card card-medicine flex flex-wrap items-center gap-4 !p-4">
+                <KindIcon glyph="medicine" />
+                <span className="min-w-40 flex-1 leading-tight">
+                  <span className="block font-extrabold">{m.name}, room {m.room}</span>
+                  <span className="block">{clock(m.time)} · {m.title}</span>
+                  <span className="text-small text-muted">{m.detail}</span>
+                </span>
+                <ActionButton action={markDone.bind(null, mode, m.patientId, m.itemId, m.time)} label={`✓ Given to ${m.name.split(" ")[0]}`} className="btn btn-primary" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!!(station.noPlan.length || station.noTray.length) && (
+        <ul className="mb-6 grid gap-2">
+          {station.noPlan.map((p) => <li key={p.patientId} className="notice notice-error">⚠ {p.name}, room {p.room}: no meal plan yet.</li>)}
+          {station.noTray.map((p) => <li key={p.patientId} className="notice notice-error">⚠ {p.name}, room {p.room}: no tray. Fed {p.feeding.map((f) => FEEDING_LABEL[f]).join(" + ")}.</li>)}
+        </ul>
+      )}
+
+      <section aria-labelledby="ward-title">
+        <h2 id="ward-title" className="mb-3">Patients in this ward</h2>
+        {!board.patients.length ? <p className="card card-tint">No patients in this ward yet.</p> : (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {board.patients.map((p) => (
+              <li key={p.id}>
+                <Link href={path(mode, `/patients/${p.id}`)} className="card card-link flex items-center gap-3 !p-4">
+                  <Avatar look="patient" />
+                  <span className="leading-tight">
+                    <span className="block font-extrabold">{p.name}</span>
+                    <span className="text-small text-muted">Room {p.room}</span>
+                    {p.leavingFor && <span className="chip chip-alert mt-1">Moving to {p.leavingFor}</span>}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

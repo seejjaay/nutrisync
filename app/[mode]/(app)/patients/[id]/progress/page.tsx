@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ProgressView } from "@/components/progress-view";
 import { PageHead } from "@/components/ui";
 import { path } from "@/lib/mode";
+import { CLINICAL } from "@/lib/rules";
 import { getPatient } from "@/lib/people";
 import { getProgress } from "@/lib/routines";
 import { pageMode, requireViewer } from "@/lib/session";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Patient progress" };
 
 export default async function PatientProgressPage({ params }: PageProps<"/[mode]/patients/[id]/progress">) {
   const mode = await pageMode(params);
-  const viewer = await requireViewer(mode, ["doctor", "nurse"]);
+  const viewer = await requireViewer(mode, CLINICAL);
   const { id } = await params;
   const patient = await getPatient(viewer, id);
   const progress = patient && (await getProgress(viewer, id));

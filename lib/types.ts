@@ -1,6 +1,6 @@
 import type { Mode } from "./mode";
 
-export type Role = "doctor" | "nurse" | "patient" | "caregiver";
+export type Role = "doctor" | "nurse" | "dietitian" | "kitchen" | "patient" | "caregiver";
 
 /** Who is asking. Built only from a session, never from anything the browser can choose. */
 export type Viewer = {
@@ -12,6 +12,8 @@ export type Viewer = {
   email: string | null;
   /** A patient under 18. */
   child: boolean;
+  /** The nurses' station this nurse works at. */
+  wardId: string | null;
 };
 
 export type Patient = {
@@ -27,6 +29,9 @@ export type Patient = {
 };
 
 export type Person = { id: string; name: string; role: Role; email: string | null; hasPassword: boolean; child: boolean };
+
+/** Someone who works at the hospital, and for a nurse, at which station. */
+export type StaffMember = Person & { wardId: string | null };
 
 export type PatientDetail = Patient & {
   careTeam: Person[];

@@ -3,16 +3,32 @@ import { ageOn, isAdult, manilaDate } from "./age";
 import { audit } from "./audit";
 import { db, rows } from "./db";
 import { canAdd, isStaff } from "./rules";
-import type { Patient, PatientDetail, Person, Result, Role, Viewer } from "./types";
+import type { Patient, PatientDetail, Person, Result, Role, StaffMember, Viewer } from "./types";
+
+export type StaffRole = "doctor" | "nurse" | "dietitian" | "kitchen";
+export const STAFF_ROLES: StaffRole[] = ["doctor", "nurse", "dietitian", "kitchen"];
 
 const NOT_ALLOWED = { ok: false as const, error: "You don't have access to do that." };
+
+/** Patients seen because of where they are: a nurse's own ward, or for a dietitian the whole hospital. */
+async function admittedTo(viewer: Viewer): Promise<string[]> {
+  const open = db().from("admissions").select("patient_id").eq("clinic_id", viewer.clinicId).neq("status", "discharged");
+  if (viewer.role === "dietitian") return rows(await open).map((r) => r.patient_id as string);
+  // ward_id is only set once this ward confirmed the arrival, and moves when the next ward confirms.
+  if (viewer.role === "nurse" && viewer.wardId) return rows(await open.eq("ward_id", viewer.wardId)).map((r) => r.patient_id as string);
+  return [];
+}
 
 /** The patients this person may see. Every other patient lookup goes through this list. */
 export async function visibleIds(viewer: Viewer): Promise<string[]> {
   if (viewer.role === "patient") return [viewer.accountId];
+  if (viewer.role !== "caregiver" && !isStaff(viewer.role)) return [];
   const [table, column] = viewer.role === "caregiver" ? ["caregivers", "caregiver_id"] : ["care_team", "staff_id"];
-  return rows(await db().from(table).select("patient_id").eq("clinic_id", viewer.clinicId).eq(column, viewer.accountId))
-    .map((r) => r.patient_id as string);
+  const [linked, admitted] = await Promise.all([
+    db().from(table).select("patient_id").eq("clinic_id", viewer.clinicId).eq(column, viewer.accountId),
+    admittedTo(viewer),
+  ]);
+  return [...new Set([...rows(linked).map((r) => r.patient_id as string), ...admitted])];
 }
 
 export const canSee = async (viewer: Viewer, patientId: string) => (await visibleIds(viewer)).includes(patientId);
@@ -64,11 +80,12 @@ export async function getPatient(viewer: Viewer, patientId: string): Promise<Pat
   };
 }
 
-/** Doctors and nurses of the viewer's clinic. Only staff may ask. */
-export async function listStaff(viewer: Viewer): Promise<Person[]> {
+/** Everyone who works at the viewer's hospital. Only clinical staff may ask. */
+export async function listStaff(viewer: Viewer): Promise<StaffMember[]> {
   if (!isStaff(viewer.role)) return [];
-  return rows(await db().from("accounts").select("id, name, role, email, password_hash")
-    .eq("clinic_id", viewer.clinicId).in("role", ["doctor", "nurse"]).order("name")).map((a) => person(a as AccountRow));
+  return rows(await db().from("accounts").select("id, name, role, email, password_hash, ward_id")
+    .eq("clinic_id", viewer.clinicId).in("role", STAFF_ROLES).order("name"))
+    .map((a) => ({ ...person(a as AccountRow), wardId: a.ward_id as string | null }));
 }
 
 const clean = (value: string, max: number) => value.trim().replace(/\s+/g, " ").slice(0, max);
@@ -87,8 +104,8 @@ async function createAccount(viewer: Viewer, input: { name: string; email: strin
   return { ok: true, id: data.id };
 }
 
-export async function addStaff(viewer: Viewer, input: { name: string; email: string; role: "doctor" | "nurse" }): Promise<Result<{ id: string }>> {
-  if (!["doctor", "nurse"].includes(input.role) || !canAdd(viewer.role, input.role)) return NOT_ALLOWED;
+export async function addStaff(viewer: Viewer, input: { name: string; email: string; role: StaffRole }): Promise<Result<{ id: string }>> {
+  if (!STAFF_ROLES.includes(input.role) || !canAdd(viewer.role, input.role)) return NOT_ALLOWED;
   if (viewer.kind === "real" && !input.email.trim()) return { ok: false, error: "Enter an email to sign in with." };
   const account = await createAccount(viewer, input);
   if (account.ok) await audit(viewer, "staff added", null, input.role);
@@ -141,10 +158,10 @@ export async function addCaregiver(viewer: Viewer, patientId: string, input: {
   return account;
 }
 
-/** Puts another doctor or nurse of the clinic on a patient's care team. */
+/** Puts another doctor, nurse or dietitian on a patient's care team. Never the kitchen. */
 export async function addToCareTeam(viewer: Viewer, patientId: string, staffId: string): Promise<Result> {
   if (!isStaff(viewer.role) || !(await canSee(viewer, patientId))) return NOT_ALLOWED;
-  if (!(await listStaff(viewer)).some((s) => s.id === staffId)) return NOT_ALLOWED;
+  if (!(await listStaff(viewer)).some((s) => s.id === staffId && isStaff(s.role))) return NOT_ALLOWED;
   rows(await db().from("care_team").upsert({ patient_id: patientId, staff_id: staffId, clinic_id: viewer.clinicId }));
   await audit(viewer, "care team changed", patientId);
   return { ok: true };
@@ -153,4 +170,27 @@ export async function addToCareTeam(viewer: Viewer, patientId: string, staffId: 
 export async function foodAllergiesOf(viewer: Viewer, patientId: string): Promise<string[]> {
   const [record] = rows(await db().from("patients").select("food_allergies").eq("clinic_id", viewer.clinicId).eq("id", patientId));
   return record?.food_allergies ?? [];
+}
+
+/** Food and medicine allergies can be corrected at any time by clinical staff. */
+export async function updateAllergies(viewer: Viewer, patientId: string, food: string[], medicine: string): Promise<Result> {
+  if (!isStaff(viewer.role) || !(await canSee(viewer, patientId))) return NOT_ALLOWED;
+  rows(await db().from("patients").update({
+    food_allergies: [...new Set(food.map((a) => clean(a, 40).toLowerCase()).filter(Boolean))],
+    medicine_allergies: clean(medicine, 500),
+  }).eq("clinic_id", viewer.clinicId).eq("id", patientId));
+  await audit(viewer, "allergies changed", patientId);
+  return { ok: true };
+}
+
+/** "Ward 3A, room 302" for each of the viewer's patients who is admitted. */
+export async function wardLabels(viewer: Viewer): Promise<Map<string, string>> {
+  const ids = await visibleIds(viewer);
+  if (!ids.length) return new Map();
+  const [stays, wards] = await Promise.all([
+    db().from("admissions").select("patient_id, ward_id, next_ward_id, room, status").eq("clinic_id", viewer.clinicId).in("patient_id", ids).neq("status", "discharged"),
+    db().from("wards").select("id, name").eq("clinic_id", viewer.clinicId),
+  ]);
+  const name = (id: string | null) => rows(wards).find((w) => w.id === id)?.name ?? "";
+  return new Map(rows(stays).map((s) => [s.patient_id, s.status === "expected" ? `On the way to ${name(s.next_ward_id)}` : `${name(s.ward_id)}, room ${s.room}`]));
 }

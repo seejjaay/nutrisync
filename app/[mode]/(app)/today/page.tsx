@@ -5,6 +5,7 @@ import { PatientSwitcher } from "@/components/switcher";
 import { Unavailable } from "@/components/unavailable";
 import { Allergies, Avatar } from "@/components/ui";
 import { clock, firstName, greeting, todayLabel } from "@/lib/format";
+import { getAdmission } from "@/lib/admissions";
 import { getPatient, listPatients } from "@/lib/people";
 import { entryState, groupDay, MEALS } from "@/lib/routine";
 import { getDay, type Entry } from "@/lib/routines";
@@ -27,8 +28,11 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/[m
   if (!patient || !day) return <p className="card">You no longer have access to this patient.</p>;
 
   const caring = viewer.role === "caregiver";
+  const stay = await getAdmission(viewer, patient.id);
+  const inHospital = !!stay && stay.status !== "expected";
   const whose = caring ? `${firstName(patient.name)}’s` : "Your";
-  const groups = groupDay(day.entries, day.now);
+  const expected = day.entries.filter((e) => !e.early);
+  const groups = groupDay(expected, day.now);
   const sections = [
     { title: "Now", items: groups.now },
     { title: "Next", items: groups.next },
@@ -54,7 +58,7 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/[m
             {entry.note && <p className="text-small text-muted">{entry.note}</p>}
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-start justify-end gap-2">
+        {!inHospital && <div className="mt-3 flex flex-wrap items-start justify-end gap-2">
           {!entry.done && (
             <Unavailable mode={mode} patientId={patient.id} itemId={entry.itemId} time={entry.time} name={entry.title}
               foods={entry.kind === "meal" ? entry.foods : null} alternative={entry.alternative}
@@ -62,12 +66,12 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/[m
           )}
           <MarkButton mode={mode} patientId={patient.id} itemId={entry.itemId} time={entry.time} done={entry.done}
             label={entry.kind === "meal" ? "Eaten" : "Taken"} name={entry.title} />
-        </div>
+        </div>}
       </li>
     );
   };
 
-  const total = day.entries.length;
+  const total = expected.length;
   const done = groups.done.length;
 
   return (
@@ -86,6 +90,11 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/[m
       </header>
 
       {caring && <PatientSwitcher mode={mode} page="/today" patients={patients} chosen={patient.id} />}
+      {inHospital && (
+        <p className="notice notice-ok mb-5">
+          🏥 {stay.ward}, room {stay.room}. While {caring ? "they are" : "you are"} in hospital, the nurses record meals and medicines.
+        </p>
+      )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="grid gap-6">
@@ -121,11 +130,11 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/[m
                         {!!a.taken.length && <p className="mt-1 text-small font-bold">Taken today at {a.taken.map(clock).join(", ")}</p>}
                       </div>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-start justify-end gap-2">
+                    {!inHospital && <div className="mt-3 flex flex-wrap items-start justify-end gap-2">
                       <Unavailable mode={mode} patientId={patient.id} itemId={a.itemId} time="needed" name={a.title}
                         foods={null} alternative={a.alternative} usingAlternative={a.usingAlternative} reported={a.reported} />
                       <MarkButton mode={mode} patientId={patient.id} itemId={a.itemId} time="now" done={false} label="Taken just now" name={a.title} />
-                    </div>
+                    </div>}
                   </li>
                 ))}
               </ul>
