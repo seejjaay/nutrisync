@@ -150,6 +150,13 @@ Import the repository into Vercel and set `SUPABASE_URL`, `SUPABASE_SECRET_KEY` 
 - The app has no vital sign limits of its own and never interprets a lab result.
 - All sample patients, staff and records are fictional.
 
+## Team
+
+NutriSync is owned by:
+
+- CJ Nicko Rosales
+- Ma. Samantha Grace Orense
+
 ## License
 
 [MIT](LICENSE)
