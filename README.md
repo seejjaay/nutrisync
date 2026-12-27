@@ -83,6 +83,7 @@ Press **Try demo mode** on the sign-in page and pick a person. Each visitor gets
 - [Vitest](https://vitest.dev) and [Playwright](https://playwright.dev)
 - Food values from [USDA FoodData Central](https://fdc.nal.usda.gov), SR Legacy (public domain). They are approximate.
 - Nunito typeface
+- [Claude Code](https://claude.com/claude-code), an AI coding assistant
 
 ## Setup
 
