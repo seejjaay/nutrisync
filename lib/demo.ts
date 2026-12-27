@@ -1,0 +1,53 @@
+import "server-only";
+import { manilaDate } from "./age";
+import { db, rows } from "./db";
+import type { Role } from "./types";
+
+/** The sample people every demo copy starts with. All fictional. */
+export const DEMO_PEOPLE: { persona: string; name: string; role: Role }[] = [
+  { persona: "dr-reyes", name: "Dr. Elena Reyes", role: "doctor" },
+  { persona: "nurse-carla", name: "Carla Mendoza, RN", role: "nurse" },
+  { persona: "rosa", name: "Rosa Dela Cruz", role: "patient" },
+  { persona: "liza", name: "Liza Dela Cruz", role: "caregiver" },
+  { persona: "miko", name: "Miko Aquino", role: "patient" },
+  { persona: "ramon", name: "Ramon Aquino", role: "caregiver" },
+  { persona: "dr-villanueva", name: "Dr. Marco Villanueva", role: "doctor" },
+];
+
+const KEEP_DAYS = 14;
+
+/** A birth date this many years ago, a few months back so the age is stable during a visit. */
+function born(age: number) {
+  const today = new Date(`${manilaDate()}T00:00:00Z`);
+  today.setUTCFullYear(today.getUTCFullYear() - age);
+  today.setUTCMonth(today.getUTCMonth() - 3);
+  return today.toISOString().slice(0, 10);
+}
+
+/** Makes a private copy of the sample clinic and returns its id. */
+export async function seedDemo(): Promise<string> {
+  const cutoff = new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString();
+  rows(await db().from("clinics").delete().eq("kind", "demo").lt("created_at", cutoff));
+
+  const clinic = rows(await db().from("clinics").insert({ kind: "demo", name: "Sample Clinic" }).select("id").single());
+  const clinic_id: string = clinic.id;
+
+  const accounts = rows(await db().from("accounts")
+    .insert(DEMO_PEOPLE.map(({ persona, name, role }) => ({ clinic_id, kind: "demo", persona, name, role })))
+    .select("id, persona"));
+  const id = (persona: string) => accounts.find((a) => a.persona === persona)!.id as string;
+
+  rows(await db().from("patients").insert([
+    { id: id("rosa"), clinic_id, birth_date: born(62), food_allergies: [], medicine_allergies: "Penicillin" },
+    { id: id("miko"), clinic_id, birth_date: born(9), food_allergies: ["peanut"], medicine_allergies: "" },
+  ]));
+  rows(await db().from("care_team").insert(
+    ["rosa", "miko"].flatMap((patient) =>
+      ["dr-reyes", "nurse-carla"].map((staff) => ({ patient_id: id(patient), staff_id: id(staff), clinic_id }))),
+  ));
+  rows(await db().from("caregivers").insert([
+    { patient_id: id("rosa"), caregiver_id: id("liza"), clinic_id, relation: "Daughter" },
+    { patient_id: id("miko"), caregiver_id: id("ramon"), clinic_id, relation: "Father" },
+  ]));
+  return clinic_id;
+}

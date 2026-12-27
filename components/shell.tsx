@@ -1,0 +1,80 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { path, withoutMode, type Mode } from "@/lib/mode";
+import { ROLE_LABEL } from "@/lib/rules";
+import type { Role } from "@/lib/types";
+import { Avatar, Logo } from "./ui";
+
+const ICONS = {
+  today: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4",
+  people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 11a3 3 0 1 0 0-6M17 14c2.4.5 4 2.6 4 6",
+  team: "M9 4H6v17h12V4h-3M9 3h6v3H9zM12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 17c.6-2.4 5.4-2.4 6 0",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 21c0-4 3-6 7-6s7 2 7 6",
+};
+
+type Item = { to: string; label: string; icon: keyof typeof ICONS };
+
+const HOME_ITEMS: Record<Role, Item[]> = {
+  doctor: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/team", label: "Team", icon: "team" }],
+  nurse: [{ to: "/patients", label: "Patients", icon: "people" }],
+  patient: [{ to: "/today", label: "Today", icon: "today" }],
+  caregiver: [{ to: "/today", label: "Today", icon: "today" }],
+};
+
+const Icon = ({ name }: { name: keyof typeof ICONS }) => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={ICONS[name]} />
+  </svg>
+);
+
+export function Shell({ mode, name, role, children }: { mode: Mode; name: string; role: Role; children: React.ReactNode }) {
+  const here = withoutMode(usePathname());
+  const items: Item[] = [...HOME_ITEMS[role], { to: "/account", label: "Account", icon: "user" }];
+
+  const link = (item: Item, stacked: boolean) => {
+    const active = here === item.to || here.startsWith(`${item.to}/`);
+    return (
+      <Link
+        key={item.to}
+        href={path(mode, item.to)}
+        aria-current={active ? "page" : undefined}
+        className={`flex items-center rounded-2xl font-extrabold no-underline ${stacked ? "flex-1 flex-col gap-0.5 py-2 text-small" : "gap-3 px-4 py-3"} ${
+          active ? "bg-tint text-berry" : "text-muted hover:bg-tint/60"
+        }`}
+      >
+        <Icon name={item.icon} />
+        {item.label}
+      </Link>
+    );
+  };
+
+  return (
+    <div className="lg:flex">
+      <header className="no-print flex items-center gap-3 px-5 pt-4 lg:hidden">
+        <Logo />
+        <p className="flex-1 text-lead font-extrabold">NutriSync</p>
+        <Avatar name={name} />
+      </header>
+
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 self-start border-r border-line bg-white p-5 lg:flex">
+        <p className="mb-6 flex items-center gap-3 text-lead font-extrabold"><Logo size={38} />NutriSync</p>
+        <nav aria-label="Main" className="grid gap-1">{items.map((i) => link(i, false))}</nav>
+        <div className="mt-auto flex items-center gap-3">
+          <Avatar name={name} />
+          <p className="min-w-0 leading-tight">
+            <span className="block font-extrabold">{name}</span>
+            <span className="text-small text-muted">{ROLE_LABEL[role]}</span>
+          </p>
+        </div>
+      </aside>
+
+      <main id="main" className="mx-auto w-full min-w-0 max-w-5xl px-5 pb-32 pt-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</main>
+
+      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex gap-1 rounded-t-3xl bg-white px-3 pb-3 pt-2 shadow-[0_-8px_28px_rgb(179_27_91/0.12)] lg:hidden">
+        {items.map((i) => link(i, true))}
+      </nav>
+    </div>
+  );
+}
