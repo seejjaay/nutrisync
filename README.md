@@ -22,14 +22,14 @@ NutriSync is a dietary and nutrition tracker for hospital patients, and for the 
 | Feature | What it does |
 |---|---|
 | **Meal tracker per patient** | Ward, room, allergies, restrictions, prescribed diet and scheduled meals. A food that clashes with a recorded allergy can't be added to the plan. |
-| **Meal notices** | A meal appears on its ward's nurse station one hour before it is due, and only on that ward's. The kitchen sees trays further ahead. |
+| **Meal notices** | A meal appears on its ward's nurse station one hour before it is due, and only on that ward's. The kitchen sees trays further ahead, grouped by mealtime with a count of each diet. |
 | **Nurse check and coordination** | Nurses check a meal before it is served, or hold it with a reason. The kitchen replies, and the hold stays until clinical staff release it. |
 | **Admission and transfer** | A nurse confirms the patient has arrived, and notices then follow the patient to that ward. |
 | **Online consultation and messages** | Patients and caregivers ask a dietitian without travelling. Care group and private messages continue after discharge, and nurses can pass a question to a doctor or dietitian. |
-| **Meals, medicines and feeding** | Meal and medicine schedules, fluid intake and output, tube (enteral) and IV (parenteral) feeds, with the feeding method shown clearly. |
+| **Meals, medicines and feeding** | Meal and medicine schedules, fluid intake and output, tube (enteral) and IV (parenteral) feeds, with the feeding method shown clearly. What is due just after midnight shows up beforehand and is recorded on the right day. |
 | **Vital signs and lab results** | Readings with charts, alerts against limits the care team sets, and lab results kept exactly as written. |
 
-Also in the app: daily view and progress at home, a suggested swap when a food isn't available, the clinic's own foods, a printable routine, a chime for new station notices, and a simple referral to another doctor.
+Also in the app: daily view and progress at home, a suggested swap when a food isn't available, the clinic's own foods, a printable routine, a chime for new station notices, filters on the station and alerts, a patient list grouped by ward that puts whoever needs attention first, and a simple referral to another doctor.
 
 ## Who can do what
 
@@ -46,14 +46,16 @@ Also in the app: daily view and progress at home, a suggested swap when a food i
 
 Press **Try demo mode** on the sign-in page and pick a person. Each visitor gets a private copy of a sample clinic, so you can change anything. **Switch account** moves between people and keeps your changes. **Reset demo** starts again, with meals due within the hour.
 
+**A two-minute story to try:** as Joy Santos, hold Teresa's snack because a sore mouth makes the apple hard to chew. As Dante Ramos, see that the tray is blocked and reply that the kitchen can stew it soft. As Maria Lim, release the hold under **Alerts**. Back as Joy, mark the snack checked and eaten.
+
 | Account | Role | What to try |
 |---|---|---|
-| Joy Santos, RN | Nurse, Ward 3A | The station: confirm an arrival, hold a meal, check and record it, see a vital sign alert. |
+| Joy Santos, RN | Nurse, Ward 3A | The station: filter it, confirm an arrival, hold a meal, check and record it, see a vital sign alert. |
 | Ben Cruz, RN | Nurse, Ward 3B | A second station that sees only its own ward. |
 | Dante Ramos | Kitchen | Trays to prepare; reply to a held meal. |
 | Maria Lim, RND | Dietitian | Alerts: release a held meal, answer consultation requests. |
 | Dr. Anna Sy | Ward doctor | Edit a meal plan, add a food, admit or move a patient, add a ward. |
-| Teresa Navarro | Inpatient | Shrimp allergy, low salt. View only while admitted. |
+| Teresa Navarro | Inpatient | Shrimp allergy, low salt; an apple and yogurt snack is due soon. View only while admitted. |
 | Andres Bautista | Inpatient | Fed by tube, so no meal tray. |
 | Grace Tolentino | Inpatient, Ward 3B | Diabetic diet. |
 | Noel Garcia | Arriving patient | Expected on Ward 3A, with no meal plan yet. |
