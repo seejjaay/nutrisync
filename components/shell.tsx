@@ -34,14 +34,17 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => (
   </svg>
 );
 
-export function Shell({ mode, name, role, look, alerts, unread, children }: {
-  mode: Mode; name: string; role: Role; look: Look; alerts: number; unread: number; children: React.ReactNode;
+export function Shell({ mode, name, role, look, badges, children }: {
+  mode: Mode; name: string; role: Role; look: Look;
+  /** What is waiting, by menu address. */
+  badges: Record<string, number>;
+  children: React.ReactNode;
 }) {
   const here = withoutMode(usePathname());
   // Patients under 18 have no messages. Account sits behind the picture on phones, so the bottom menu stays roomy.
   const main = HOME_ITEMS[role].filter((i) => !(i.to === "/messages" && look === "child"));
   const items: Item[] = [...main, { to: "/account", label: "Account", icon: "user" }];
-  const count = (to: string) => (to === "/alerts" ? alerts : to === "/messages" ? unread : 0);
+  const count = (to: string) => badges[to] ?? 0;
 
   const link = (item: Item, stacked: boolean) => {
     const active = here === item.to || here.startsWith(`${item.to}/`);

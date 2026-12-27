@@ -8,6 +8,7 @@ import * as auth from "@/lib/auth";
 import * as chat from "@/lib/chat";
 import { demoEnabled, isMode, path, type Mode } from "@/lib/mode";
 import * as people from "@/lib/people";
+import * as referrals from "@/lib/referrals";
 import * as routines from "@/lib/routines";
 import { HOME } from "@/lib/rules";
 import { clearSession, origin, readToken, requireViewer, setSession, signInPath } from "@/lib/session";
@@ -160,4 +161,43 @@ export async function sendMessage(mode: Mode, thread: string, body: string): Pro
 export async function openedThread(mode: Mode, thread: string) {
   const viewer = await requireViewer(mode);
   await chat.markRead(viewer, String(thread));
+}
+
+const answer = (result: { ok: true } | { ok: false; error: string }, message?: string): FormState => {
+  revalidatePath("/", "layout");
+  return result.ok ? { ok: true, message } : { error: result.error };
+};
+
+export async function createReferral(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, ["doctor"]);
+  return answer(await referrals.createReferral(viewer, String(patientId), text(form, "to"), text(form, "reason")), "Referral sent");
+}
+
+export async function offerTimes(mode: Mode, id: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, ["doctor"]);
+  // The fields are clock times in the Philippines.
+  const times = form.getAll("time").map(String).filter(Boolean).map((t) => `${t}:00+08:00`);
+  return answer(await referrals.offerTimes(viewer, String(id), times), "Times sent to the family");
+}
+
+export async function pickTime(mode: Mode, id: string, time: string, version: number): Promise<FormState> {
+  const viewer = await requireViewer(mode, ["patient", "caregiver"]);
+  return answer(await referrals.pickTime(viewer, String(id), String(time), Number(version)));
+}
+
+export async function markReferralSeen(mode: Mode, id: string): Promise<FormState> {
+  return answer(await referrals.markReferralSeen(await requireViewer(mode, ["doctor"]), String(id)));
+}
+
+export async function sendReferralNote(mode: Mode, id: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, ["doctor"]);
+  return answer(await referrals.sendNote(viewer, String(id), text(form, "note")), "Note sent");
+}
+
+export async function cancelReferral(mode: Mode, id: string): Promise<FormState> {
+  return answer(await referrals.cancelReferral(await requireViewer(mode, ["doctor"]), String(id)));
+}
+
+export async function markNoteSeen(mode: Mode, id: string): Promise<FormState> {
+  return answer(await referrals.markNoteSeen(await requireViewer(mode, ["doctor"]), String(id)));
 }

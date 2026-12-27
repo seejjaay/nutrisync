@@ -72,5 +72,14 @@ export async function seedDemo(): Promise<string> {
   await seedChat(clinic_id, {
     doctor: who("dr-reyes"), nurse: who("nurse-carla"), rosa: who("rosa"), liza: who("liza"), ramon: who("ramon"), miko: id("miko"),
   });
+  // A referral waiting for Rosa's family to pick a time.
+  const at = (days: number, time: string) => `${manilaDate(new Date(Date.now() + days * 86_400_000))}T${time}:00+08:00`;
+  const name = (persona: string) => DEMO_PEOPLE.find((p) => p.persona === persona)!.name;
+  rows(await db().from("referrals").insert({
+    clinic_id, patient_id: id("rosa"), from_id: id("dr-reyes"), from_name: name("dr-reyes"),
+    to_id: id("dr-villanueva"), to_name: name("dr-villanueva"), status: "offered",
+    reason: "A second look at the sugar and blood pressure plan.",
+    times: [at(2, "10:00"), at(3, "14:00"), at(5, "09:30")],
+  }));
   return clinic_id;
 }

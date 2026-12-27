@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { addCaregiver, addToCareTeam, createLink } from "@/app/actions";
+import { addCaregiver, addToCareTeam, createLink, createReferral } from "@/app/actions";
 import { ActionForm, LinkButton } from "@/components/forms";
+import { ReferralCard } from "@/components/referral-card";
 import { Allergies, Avatar, PageHead } from "@/components/ui";
 import { clock, dateTime, firstName } from "@/lib/format";
 import { path } from "@/lib/mode";
 import { getPatient, listStaff } from "@/lib/people";
+import { listReferrals, referralTargets } from "@/lib/referrals";
 import { getDay, getEditor } from "@/lib/routines";
 import { ROLE_LABEL } from "@/lib/rules";
 import { pageMode, requireViewer } from "@/lib/session";
@@ -23,6 +25,8 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
   const [editor, day] = await Promise.all([getEditor(viewer, id), getDay(viewer, id)]);
   const done = day?.entries.filter((e) => e.done).length ?? 0;
   const open = day?.entries.filter((e) => !e.done && e.time <= day.now) ?? [];
+  const [referrals, targets] = await Promise.all([listReferrals(viewer), referralTargets(viewer, id)]);
+  const sent = referrals.filter((r) => r.patientId === id);
   const others = (await listStaff(viewer)).filter((s) => !patient.careTeam.some((t) => t.id === s.id));
 
   const access = (p: Person) =>
@@ -136,6 +140,34 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
           </section>
         </div>
       </div>
+
+      {(!!sent.length || !!targets.length) && (
+        <section className="mt-5 grid gap-3" aria-labelledby="referral-title">
+          <h2 id="referral-title">Referrals</h2>
+          {sent.map((r) => <ReferralCard key={r.id} mode={mode} referral={r} />)}
+          {!!targets.length && (
+            <details className="card">
+              <summary className="btn btn-small">＋ Refer to another doctor</summary>
+              <div className="pt-4">
+                <ActionForm action={createReferral.bind(null, mode, patient.id)} submit="Send referral">
+                  <label>
+                    <span className="label">Doctor</span>
+                    <select className="field" name="to" required defaultValue="">
+                      <option value="" disabled>Choose a doctor</option>
+                      {targets.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    <span className="label">Reason</span>
+                    <textarea className="field" name="reason" rows={3} maxLength={600} required />
+                    <span className="hint">The new doctor sees this now, and the routine only after the family picks a time.</span>
+                  </label>
+                </ActionForm>
+              </div>
+            </details>
+          )}
+        </section>
+      )}
     </>
   );
 }

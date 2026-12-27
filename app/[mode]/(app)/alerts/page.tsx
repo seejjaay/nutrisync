@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { KindIcon, Plate } from "@/components/art";
+import { ReferralCard } from "@/components/referral-card";
 import { SeenButton } from "@/components/seen-button";
 import { PageHead } from "@/components/ui";
 import { listAlerts } from "@/lib/alerts";
 import { clock, dateTime, firstName, shortDay } from "@/lib/format";
 import { path } from "@/lib/mode";
+import { listReferrals } from "@/lib/referrals";
 import { pageMode, requireViewer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Alerts" };
@@ -13,11 +15,18 @@ export const metadata: Metadata = { title: "Alerts" };
 export default async function AlertsPage({ params }: PageProps<"/[mode]/alerts">) {
   const mode = await pageMode(params);
   const viewer = await requireViewer(mode, ["doctor", "nurse"]);
-  const { reports, missed } = await listAlerts(viewer);
+  const [{ reports, missed }, referrals] = await Promise.all([listAlerts(viewer), listReferrals(viewer)]);
+  const notes = referrals.filter((r) => r.newNote);
 
   return (
     <>
       <PageHead title="Alerts" sub="What couldn’t be had, and what hasn’t been marked since yesterday" />
+      {!!notes.length && (
+        <section className="mb-6" aria-labelledby="notes-title">
+          <h2 id="notes-title" className="mb-3">Referral notes</h2>
+          <ul className="grid gap-3 lg:grid-cols-2">{notes.map((r) => <li key={r.id}><ReferralCard mode={mode} referral={r} /></li>)}</ul>
+        </section>
+      )}
       {!reports.length && !missed.length ? (
         <section className="card py-8 text-center">
           <Plate className="mx-auto w-full max-w-xs" />

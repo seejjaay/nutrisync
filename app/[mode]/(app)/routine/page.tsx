@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { KindIcon, Plate } from "@/components/art";
+import { ReferralCard } from "@/components/referral-card";
 import { PatientSwitcher } from "@/components/switcher";
 import { PageHead } from "@/components/ui";
 import { clock, dateTime, firstName } from "@/lib/format";
 import { path } from "@/lib/mode";
 import { listPatients } from "@/lib/people";
 import { DAY_NAMES, itemDetail, itemTitle, type Item } from "@/lib/routine";
+import { listReferrals } from "@/lib/referrals";
 import { getPublished } from "@/lib/routines";
 import { pageMode, requireViewer } from "@/lib/session";
 
@@ -27,7 +29,8 @@ export default async function RoutinePage({ params, searchParams }: PageProps<"/
   const { patient: wanted } = await searchParams;
   const patient = patients.find((p) => p.id === wanted) ?? patients[0];
   if (!patient) return <p className="card">You aren&apos;t linked to a patient yet. Ask the care team to add you.</p>;
-  const published = await getPublished(viewer, patient.id);
+  const [published, referrals] = await Promise.all([getPublished(viewer, patient.id), listReferrals(viewer)]);
+  const mine = referrals.filter((r) => r.patientId === patient.id);
   const caring = viewer.role === "caregiver";
   const routine = published?.routine;
   const order = (a: Item, b: Item) => (times(a)[0] ?? "99").localeCompare(times(b)[0] ?? "99");
@@ -45,6 +48,11 @@ export default async function RoutinePage({ params, searchParams }: PageProps<"/
         sub={published ? `Updated by ${published.publishedBy}, ${dateTime(published.publishedAt)}` : "Set by the care team"}
       />
       {caring && <PatientSwitcher mode={mode} page="/routine" patients={patients} chosen={patient.id} />}
+      {!!mine.length && (
+        <ul aria-label="Referrals" className="mb-5 grid gap-3 lg:max-w-xl">
+          {mine.map((r) => <li key={r.id}><ReferralCard mode={mode} referral={r} /></li>)}
+        </ul>
+      )}
       {routine && <p className="mb-5"><Link href={path(mode, `/print/${patient.id}`)} className="btn">Print this routine</Link></p>}
       {!routine ? (
         <section className="card py-8 text-center">

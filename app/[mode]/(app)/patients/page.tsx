@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { addPatient } from "@/app/actions";
 import { ActionForm } from "@/components/forms";
+import { ReferralCard } from "@/components/referral-card";
 import { Allergies, Avatar, PageHead } from "@/components/ui";
 import { manilaDate } from "@/lib/age";
 import { listAlerts } from "@/lib/alerts";
 import { path } from "@/lib/mode";
 import { listPatients } from "@/lib/people";
+import { listReferrals } from "@/lib/referrals";
 import { pageMode, requireViewer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Patients" };
@@ -14,7 +16,8 @@ export const metadata: Metadata = { title: "Patients" };
 export default async function PatientsPage({ params }: PageProps<"/[mode]/patients">) {
   const mode = await pageMode(params);
   const viewer = await requireViewer(mode, ["doctor", "nurse"]);
-  const [everyone, alerts] = await Promise.all([listPatients(viewer), listAlerts(viewer)]);
+  const [everyone, alerts, referrals] = await Promise.all([listPatients(viewer), listAlerts(viewer), listReferrals(viewer)]);
+  const incoming = referrals.filter((r) => r.viewing === "receiver");
   const waiting = (id: string) => ({
     reports: alerts.reports.filter((r) => r.patientId === id).length,
     missed: alerts.missed.filter((m) => m.patientId === id).length,
@@ -25,6 +28,12 @@ export default async function PatientsPage({ params }: PageProps<"/[mode]/patien
   return (
     <>
       <PageHead title="Patients" sub={patients.length === 1 ? "1 person in your care" : `${patients.length} people in your care`} />
+      {!!incoming.length && (
+        <section className="mb-6" aria-labelledby="incoming-title">
+          <h2 id="incoming-title" className="mb-3">Referred to you</h2>
+          <ul className="grid gap-3 lg:grid-cols-2">{incoming.map((r) => <li key={r.id}><ReferralCard mode={mode} referral={r} /></li>)}</ul>
+        </section>
+      )}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {patients.length ? (
           <ul className="grid gap-3">
