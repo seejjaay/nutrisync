@@ -1,6 +1,6 @@
 // Small drawings for meals and medicines, and the plate used where a screen would otherwise feel bare.
 
-export type Glyph = "Breakfast" | "Lunch" | "Dinner" | "Snack" | "medicine";
+export type Glyph = "Breakfast" | "Lunch" | "Dinner" | "Snack" | "medicine" | "feed" | "vitals" | "lab";
 
 const GLYPHS: Record<Glyph, { back: string; draw: React.ReactNode }> = {
   Breakfast: {
@@ -47,6 +47,34 @@ const GLYPHS: Record<Glyph, { back: string; draw: React.ReactNode }> = {
       </>
     ),
   },
+  feed: {
+    back: "#ece5fb",
+    draw: (
+      <>
+        <path d="M24 9c6 8 11 14 11 20a11 11 0 0 1-22 0c0-6 5-12 11-20Z" fill="#8e72c9" />
+        <path d="M18 29a6 6 0 0 0 5 6" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" fill="none" opacity=".8" />
+      </>
+    ),
+  },
+  vitals: {
+    back: "#fff0d6",
+    draw: (
+      <>
+        <path d="M24 38C13 31 9 25 9 19a8 8 0 0 1 15-4 8 8 0 0 1 15 4c0 6-4 12-15 19Z" fill="#e0567f" />
+        <path d="M11 24h8l3-6 4 11 3-5h8" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </>
+    ),
+  },
+  lab: {
+    back: "#dcedfa",
+    draw: (
+      <>
+        <path d="M20 10h8v9l8 15a3 3 0 0 1-3 5H15a3 3 0 0 1-3-5l8-15Z" fill="#fff" />
+        <path d="M16.5 29h15l4 7a1.5 1.5 0 0 1-1.3 2H13.800a1.500 1.500 0 0 1-1.300-2Z" fill="#6f9fd8" />
+        <path d="M18 10h12" stroke="#3a1f2e" strokeWidth="2.4" strokeLinecap="round" />
+      </>
+    ),
+  },
   medicine: {
     back: "#ece5fb",
     draw: (
@@ -62,7 +90,7 @@ const GLYPHS: Record<Glyph, { back: string; draw: React.ReactNode }> = {
 export function KindIcon({ glyph, size = 52 }: { glyph: Glyph; size?: number }) {
   const art = GLYPHS[glyph];
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="shrink-0 rounded-2xl" style={{ background: art.back }}>
+    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="shrink-0 rounded-2xl shadow-[0_2px_8px_rgb(58_31_46/0.12)]" style={{ background: art.back }}>
       {art.draw}
     </svg>
   );

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { KindIcon } from "@/components/art";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addVitals, saveVitalPlan, vitalSeen } from "@/app/actions";
@@ -36,7 +37,7 @@ export default async function VitalsPage({ params }: PageProps<"/[mode]/patients
         <div className="grid gap-5">
           {records && (
             <section className="card" aria-labelledby="record-title">
-              <h2 id="record-title" className="mb-3">Record now</h2>
+              <h2 id="record-title" className="mb-3 flex items-center gap-3"><KindIcon glyph="vitals" size={34} />Record now</h2>
               <ActionForm action={addVitals.bind(null, mode, id)} submit="Save reading">
                 <div className="grid gap-3 sm:grid-cols-2">
                   {keys.map((k) => (
@@ -49,7 +50,7 @@ export default async function VitalsPage({ params }: PageProps<"/[mode]/patients
             </section>
           )}
           <section className="card" aria-labelledby="limits-title">
-            <h2 id="limits-title" className="mb-2">Limits and schedule</h2>
+            <h2 id="limits-title" className="mb-2 flex items-center gap-3"><KindIcon glyph="vitals" size={34} />Limits and schedule</h2>
             {limited.length ? (
               <ul className="mb-3 grid gap-1">
                 {limited.map((k) => <li key={k}><strong>{VITALS[k].label}:</strong> {limits[k]!.min !== undefined && `not below ${limits[k]!.min}`}{limits[k]!.min !== undefined && limits[k]!.max !== undefined && ", "}{limits[k]!.max !== undefined && `not above ${limits[k]!.max}`} {VITALS[k].unit}</li>)}
@@ -83,11 +84,11 @@ export default async function VitalsPage({ params }: PageProps<"/[mode]/patients
 
         <div className="grid gap-5">
         <section className="card" aria-labelledby="trends-title">
-          <h2 id="trends-title" className="mb-3">Trends</h2>
+          <h2 id="trends-title" className="mb-3 flex items-center gap-3"><KindIcon glyph="vitals" size={34} />Trends</h2>
           <VitalCharts rows={chart.rows} limits={limits} />
         </section>
         <section className="card" aria-labelledby="history-title">
-          <h2 id="history-title" className="mb-3">Readings</h2>
+          <h2 id="history-title" className="mb-3 flex items-center gap-3"><KindIcon glyph="vitals" size={34} />Readings</h2>
           {!chart.rows.length && <p className="text-muted">Nothing recorded yet.</p>}
           <ul className="grid gap-3">
             {chart.rows.map((r) => (

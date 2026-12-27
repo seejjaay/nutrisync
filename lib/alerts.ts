@@ -13,7 +13,7 @@ import { openVitalAlerts } from "./vitals";
 import type { Result, Viewer } from "./types";
 
 export type Report = {
-  id: number; patientId: string; patient: string; date: string; wanted: string; instead: string | null; by: string; at: string;
+  id: number; medicine: boolean; patientId: string; patient: string; date: string; wanted: string; instead: string | null; by: string; at: string;
 };
 export type MissedItem = Missed & { patientId: string; patient: string };
 
@@ -28,7 +28,7 @@ export async function listAlerts(viewer: Viewer): Promise<{ reports: Report[]; m
   const yesterday = week.at(-2)!;
 
   const [found, progress] = await Promise.all([
-    db().from("reports").select("id, patient_id, due_date, wanted, swap, created_by_name, created_at")
+    db().from("reports").select("id, patient_id, due_date, food_id, wanted, swap, created_by_name, created_at")
       .eq("clinic_id", viewer.clinicId).in("patient_id", ids).gte("due_date", week[0]).is("seen_at", null)
       .order("created_at", { ascending: false }),
     loadProgress(viewer.clinicId, ids),
@@ -38,7 +38,7 @@ export async function listAlerts(viewer: Viewer): Promise<{ reports: Report[]; m
     reports: rows(found).map((r) => {
       const swap = r.swap as { name: string; strength?: string; amount?: string } | null;
       return {
-        id: r.id, patientId: r.patient_id, patient: name.get(r.patient_id)!, date: r.due_date, wanted: r.wanted,
+        id: r.id, medicine: r.food_id === "", patientId: r.patient_id, patient: name.get(r.patient_id)!, date: r.due_date, wanted: r.wanted,
         instead: swap ? [swap.name, swap.strength].filter(Boolean).join(" ") + (swap.amount ? `, ${swap.amount}` : "") : null,
         by: r.created_by_name, at: r.created_at,
       };

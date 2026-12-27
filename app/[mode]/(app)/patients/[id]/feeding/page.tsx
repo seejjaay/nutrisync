@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { KindIcon } from "@/components/art";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addFluid, feedGiven, orderFeed, stopFeed, strikeEntry } from "@/app/actions";
@@ -43,7 +44,7 @@ export default async function FeedingPage({ params }: PageProps<"/[mode]/patient
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <section className="card" aria-labelledby="feeds-title">
-          <h2 id="feeds-title" className="mb-3">Tube and IV feeding</h2>
+          <h2 id="feeds-title" className="mb-3 flex items-center gap-3"><KindIcon glyph="feed" size={34} />Tube and IV feeding</h2>
           {!chart.orders.length && <p className="text-muted">No feeds ordered.</p>}
           <ul className="grid gap-4">
             {chart.orders.map((o) => (
@@ -96,7 +97,7 @@ export default async function FeedingPage({ params }: PageProps<"/[mode]/patient
         </section>
 
         <section className="card" aria-labelledby="io-title">
-          <h2 id="io-title" className="mb-3">Intake and output</h2>
+          <h2 id="io-title" className="mb-3 flex items-center gap-3"><KindIcon glyph="feed" size={34} />Intake and output</h2>
           {records && (
             <ActionForm action={addFluid.bind(null, mode, id)} submit="Record">
               <label><span className="label">What</span>

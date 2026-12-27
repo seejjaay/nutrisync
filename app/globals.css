@@ -50,7 +50,7 @@
     font-size: var(--text-body);
     line-height: 1.55;
   }
-  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.01em; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.015em; }
   h1 { font-size: var(--text-title); line-height: 1.08; font-weight: 800; }
   h2 { font-size: var(--text-lead); line-height: 1.3; font-weight: 800; }
   h3 { font-size: var(--text-body); font-weight: 800; }
@@ -59,19 +59,57 @@
 }
 
 @layer components {
+  /* Surfaces are lifted by soft shadow more than outlined, the way Apple's are. */
   .card {
     display: block;
     background: #fff;
-    border: 1px solid var(--color-line);
+    border: 1px solid rgb(58 31 46 / 0.05);
     border-radius: 1.5rem;
     padding: 1.5rem;
-    box-shadow: 0 10px 30px rgb(179 27 91 / 0.06);
+    box-shadow: 0 1px 2px rgb(58 31 46 / 0.05), 0 8px 24px rgb(58 31 46 / 0.07);
   }
   .card-link { color: inherit; text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s, translate 0.15s; }
   .card-link:hover { border-color: var(--color-rose); box-shadow: 0 14px 34px rgb(179 27 91 / 0.12); translate: 0 -2px; }
   .card-tint { background: var(--color-tint); border-color: transparent; box-shadow: none; }
-  .card-meal { border-left: 0.45rem solid #3f9d6b; }
-  .card-medicine { border-left: 0.45rem solid #8e72c9; }
+  /* Color says what kind of card it is: a soft glow rises from the bottom, with a matching edge and title.
+     The glows stay pale so the dark text tones read on top of them. */
+  .card-meal { --wash: #f2fbf6; --glow: #bfe9d2; --tone: #276e52; --edge: #8fd0ad; }
+  .card-medicine { --wash: #f7f4fe; --glow: #d6c8f8; --tone: #5b3fa8; --edge: #b9a6ea; }
+  .card-vital { --wash: #fff9ec; --glow: #ffdc98; --tone: #8a5200; --edge: #efc26a; }
+  .card-arriving { --wash: #fff6f9; --glow: #ffcadb; --tone: #b31b5b; --edge: #efa3bd; }
+  .card-lab { --wash: #f2f9fe; --glow: #c2e2fa; --tone: #1d5f93; --edge: #93c6ec; }
+  .card-meal, .card-medicine, .card-vital, .card-lab, .card-arriving {
+    background:
+      radial-gradient(120% 90% at 50% 112%, var(--glow) 0%, transparent 72%),
+      linear-gradient(180deg, #fff 0%, var(--wash) 100%);
+    background-origin: border-box;
+    border: 1.5px solid var(--edge);
+  }
+  .card-link:is(.card-meal, .card-medicine, .card-vital, .card-lab, .card-arriving):hover { border-color: var(--color-rose); }
+  :is(.card-meal, .card-medicine, .card-vital, .card-lab, .card-arriving) :is(h3, h3 a, .card-title, .card-title a) { color: var(--tone); }
+
+  /* Frosted bars. Only the navigation is glass; anything to be read stays solid. */
+  .glass {
+    background: rgb(255 255 255 / 0.72);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
+
+  .segmented { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: 0.2rem; padding: 0.25rem; border-radius: 1.1rem; background: #f0e1e7; }
+  .segmented button {
+    min-height: 3.2rem;
+    padding: 0 0.5rem;
+    border-radius: 0.9rem;
+    font-size: var(--text-small);
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .segmented button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 4px rgb(58 31 46 / 0.14); }
+  /* Everything together sits in two columns on a wide screen; one kind alone spreads across it. */
+  @media (width >= 64rem) {
+    .filtered[data-show="all"] .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; align-items: start; }
+    .filtered:not([data-show="all"]) .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  }
 
   .hero {
     border-radius: 1.8rem;
@@ -88,22 +126,28 @@
     gap: 0.5rem;
     min-height: 3.2rem;
     padding: 0.6rem 1.35rem;
-    border: 1.5px solid var(--color-line);
+    border: 1.5px solid transparent;
     border-radius: 999px;
-    background: #fff;
+    background: #f3e5ea;
     color: var(--color-ink);
     font-weight: 800;
     text-align: center;
     text-decoration: none;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    transition: background 0.15s, border-color 0.15s, scale 0.1s;
   }
-  .btn:hover:not(:disabled) { border-color: var(--color-berry); }
+  .btn:hover:not(:disabled) { background: #ecd8df; }
+  .btn:active:not(:disabled) { scale: 0.97; }
+  /* On a colored surface a tinted button would sink into it. */
+  :is(.card-meal, .card-medicine, .card-vital, .card-lab, .card-arriving, .card-tint, .bg-tint, .bg-mint-tint, .bg-lilac-tint, .bg-amber-tint, .hero, .notice) .btn:not(.btn-primary, .btn-quiet) { background: #fff; }
   .btn-primary { background: var(--color-berry); border-color: var(--color-berry); color: #fff; }
   .btn-primary:hover:not(:disabled) { background: var(--color-berry-dark); border-color: var(--color-berry-dark); }
   .btn:disabled { opacity: 0.55; cursor: not-allowed; }
   /* Never under 44px tall: 3.2rem is 44px at the 86% dial. */
   .btn-small { min-height: 3.2rem; padding: 0.35rem 1rem; font-size: var(--text-small); }
+
+  /* For what is needed now and then: there, but not competing with the main buttons. */
+  .btn-quiet { background: transparent; color: var(--color-muted); padding-inline: 0.7rem; text-decoration: underline; }
 
   .field {
     display: block;
@@ -111,8 +155,8 @@
     min-height: 3.2rem;
     background: #fff;
     color: var(--color-ink);
-    border: 1.5px solid var(--color-line);
-    border-radius: 0.9rem;
+    border: 1px solid rgb(58 31 46 / 0.18);
+    border-radius: 0.85rem;
     padding: 0.7rem 0.95rem;
   }
   .field:focus-visible { border-color: var(--color-berry); }
@@ -153,7 +197,12 @@
 @media (prefers-reduced-motion: reduce) {
   .card-link, .btn { transition: none; }
   .card-link:hover { translate: none; }
+  .btn:active:not(:disabled) { scale: 1; }
   .late { animation-duration: 0.01s; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 @media print {

@@ -8,7 +8,7 @@ export function SeenButton({ mode, reportId, about }: { mode: Mode; reportId: nu
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   return (
-    <div className="grid gap-2">
+    <div className="grid justify-items-start gap-2">
       <button type="button" className="btn btn-small" disabled={pending} aria-label={`Mark as seen: ${about}`}
         onClick={() => start(async () => setError((await markReportSeen(mode, reportId))?.error ?? ""))}>
         {pending ? "Saving" : "✓ Mark as seen"}

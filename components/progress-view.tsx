@@ -115,10 +115,10 @@ export function ProgressView({ progress }: { progress: Progress }) {
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
             {missed.map((m) => (
-              <li key={`${m.date}-${m.time}-${m.title}`} className="card flex items-center gap-4 !p-4">
+              <li key={`${m.date}-${m.time}-${m.title}`} className={`card ${m.kind === "medicine" ? "card-medicine" : "card-meal"} flex items-center gap-4 !p-4`}>
                 <KindIcon glyph={m.kind === "medicine" ? "medicine" : (m.title as "Lunch")} size={44} />
                 <span className="min-w-0 flex-1 leading-tight">
-                  <span className="block font-extrabold">{m.title}</span>
+                  <span className="card-title block font-extrabold">{m.title}</span>
                   <span className="text-small text-muted">{shortDay(m.date)}, {clock(m.time)}</span>
                 </span>
                 {m.unavailable && <span className="chip chip-alert">⚠ Not available</span>}

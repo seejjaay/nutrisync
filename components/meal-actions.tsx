@@ -31,29 +31,35 @@ export function MealActions({ mode, meal, who, name, ready, checked, blocked }: 
 
   return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className="btn btn-small" aria-expanded={open === "problem"} aria-label={`Report a problem: ${name}`} onClick={() => toggle("problem")} disabled={blocked && who === "kitchen"}>
-          Report a problem
-        </button>
-        {who === "kitchen" ? (
-          !ready && (
-            <button type="button" className="btn btn-primary" disabled={pending || blocked} aria-label={`Tray ready: ${name}`} onClick={() => run(() => mealStep(mode, "ready", meal))}>
-              ✓ Tray ready
-            </button>
-          )
-        ) : (
-          <>
-            {!checked && (
-              <button type="button" className="btn" disabled={pending || blocked} aria-label={`Checked: ${name}`} onClick={() => run(() => mealStep(mode, "checked", meal))}>
-                Checked
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex flex-wrap">
+          <button type="button" className="btn btn-small btn-quiet" aria-expanded={open === "problem"} aria-label={`Report a problem: ${name}`} onClick={() => toggle("problem")} disabled={blocked && who === "kitchen"}>
+            Report a problem
+          </button>
+          {who === "nurse" && (
+            <button type="button" className="btn btn-small btn-quiet" aria-expanded={open === "skipped"} aria-label={`Not eaten: ${name}`} onClick={() => toggle("skipped")}>Not eaten</button>
+          )}
+        </div>
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
+          {who === "kitchen" ? (
+            !ready && (
+              <button type="button" className="btn btn-primary" disabled={pending || blocked} aria-label={`Tray ready: ${name}`} onClick={() => run(() => mealStep(mode, "ready", meal))}>
+                ✓ Tray ready
               </button>
-            )}
-            <button type="button" className="btn btn-small" aria-expanded={open === "skipped"} aria-label={`Not eaten: ${name}`} onClick={() => toggle("skipped")}>Not eaten</button>
-            <button type="button" className="btn btn-primary" disabled={pending || blocked} aria-label={`Eaten: ${name}`} onClick={() => run(() => mealStep(mode, "eaten", meal))}>
-              ✓ Eaten
-            </button>
-          </>
-        )}
+            )
+          ) : (
+            <>
+              {!checked && (
+                <button type="button" className="btn" disabled={pending || blocked} aria-label={`Checked: ${name}`} onClick={() => run(() => mealStep(mode, "checked", meal))}>
+                  Checked
+                </button>
+              )}
+              <button type="button" className="btn btn-primary" disabled={pending || blocked} aria-label={`Eaten: ${name}`} onClick={() => run(() => mealStep(mode, "eaten", meal))}>
+                ✓ Eaten
+              </button>
+            </>
+          )}
+        </div>
       </div>
       {open && (
         <div className="grid gap-3 rounded-2xl bg-tint p-4" role="group" aria-label={open === "problem" ? `Problem with ${name}` : `Why ${name} was not eaten`}>

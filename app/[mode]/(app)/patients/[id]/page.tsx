@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { KindIcon } from "@/components/art";
 import { notFound } from "next/navigation";
 import { addCaregiver, addToCareTeam, createLink, createReferral, saveAllergies } from "@/app/actions";
 import { AdmissionCard } from "@/components/admission-card";
@@ -80,17 +81,26 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
         </span>
       </section>
       <nav aria-label="Monitoring" className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Link href={path(mode, `/patients/${patient.id}/feeding`)} className="card card-link card-medicine !p-4">
-          <span className="block font-extrabold">Feeding and fluids ›</span>
-          <span className="text-small text-muted">Tube and IV feeds, intake and output</span>
+        <Link href={path(mode, `/patients/${patient.id}/feeding`)} className="card card-link card-medicine flex items-center gap-3 !p-4">
+          <KindIcon glyph="feed" size={44} />
+          <span>
+            <span className="card-title block font-extrabold">Feeding and fluids ›</span>
+            <span className="text-small text-muted">Tube and IV feeds, intake and output</span>
+          </span>
         </Link>
-        <Link href={path(mode, `/patients/${patient.id}/vitals`)} className="card card-link card-meal !p-4">
-          <span className="block font-extrabold">Vital signs ›</span>
-          <span className="text-small text-muted">Readings, limits and check schedule</span>
+        <Link href={path(mode, `/patients/${patient.id}/vitals`)} className="card card-link card-vital flex items-center gap-3 !p-4">
+          <KindIcon glyph="vitals" size={44} />
+          <span>
+            <span className="card-title block font-extrabold">Vital signs ›</span>
+            <span className="text-small text-muted">Readings, limits and check schedule</span>
+          </span>
         </Link>
-        <Link href={path(mode, `/patients/${patient.id}/labs`)} className="card card-link !p-4">
-          <span className="block font-extrabold">Lab results ›</span>
-          <span className="text-small text-muted">Results as the lab reported them</span>
+        <Link href={path(mode, `/patients/${patient.id}/labs`)} className="card card-link card-lab flex items-center gap-3 !p-4">
+          <KindIcon glyph="lab" size={44} />
+          <span>
+            <span className="card-title block font-extrabold">Lab results ›</span>
+            <span className="text-small text-muted">Results as the lab reported them</span>
+          </span>
         </Link>
       </nav>
 
@@ -99,7 +109,7 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
           <AdmissionCard mode={mode} patientId={patient.id} admission={admission} wards={wards} />
 
           <section className="card" aria-labelledby="profile-title">
-            <h2 id="profile-title" className="mb-3">Meal profile</h2>
+            <h2 id="profile-title" className="mb-3 flex items-center gap-3"><KindIcon glyph="Lunch" size={34} />Meal profile</h2>
             <dl className="grid gap-2">
               <div><dt className="text-small text-muted">Ward and room</dt><dd className="font-extrabold">{admission?.ward ? `${admission.ward}, room ${admission.room}` : "At home"}</dd></div>
               <div><dt className="text-small text-muted">Prescribed diet</dt><dd className="font-extrabold">{meal?.diet || "Not set"}</dd></div>

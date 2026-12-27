@@ -305,7 +305,7 @@ export function RoutineBuilder({ mode, patientId, foodAllergies, medicineAllergi
 
       <div className="grid gap-4 lg:sticky lg:top-6">
         <section className="card" aria-labelledby="totals-title">
-          <h2 id="totals-title" className="mb-1">Daily nutrition</h2>
+          <h2 id="totals-title" className="mb-1 flex items-center gap-3"><KindIcon glyph="Lunch" size={34} />Daily nutrition</h2>
           <p className="mb-3 text-small text-muted">The fullest day of the week, against the targets. Approximate.</p>
           <dl className="grid gap-3">
             {meters.map((m) => {
@@ -332,7 +332,7 @@ export function RoutineBuilder({ mode, patientId, foodAllergies, medicineAllergi
         </section>
 
         <section className="card grid gap-4" aria-labelledby="diet-title">
-          <h2 id="diet-title">Diet and feeding</h2>
+          <h2 id="diet-title" className="flex items-center gap-3"><KindIcon glyph="Lunch" size={34} />Diet and feeding</h2>
           <Field label="Prescribed diet" hint="Like Low salt or Diabetic.">
             <input className="field" value={routine.diet ?? ""} maxLength={80} onChange={(e) => change({ ...routine, diet: e.target.value })} />
           </Field>
@@ -369,7 +369,7 @@ export function RoutineBuilder({ mode, patientId, foodAllergies, medicineAllergi
         </details>
 
         {/* Stays in reach on a phone, above the menu. */}
-        <div className={`fixed inset-x-3 bottom-24 z-10 gap-2 rounded-3xl border border-line bg-white p-3 shadow-lg lg:static lg:grid lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none ${dirty || waiting || notice.error || notice.message ? "grid" : "hidden"}`}>
+        <div className={`fixed inset-x-3 bottom-28 z-10 gap-2 rounded-3xl border border-line bg-white p-3 shadow-lg lg:static lg:grid lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none ${dirty || waiting || notice.error || notice.message ? "grid" : "hidden"}`}>
           {notice.error && <p role="alert" className="notice notice-error">{notice.error}</p>}
           {notice.message && <p role="status" className="notice notice-ok">✓ {notice.message}</p>}
           <div className="flex gap-2 lg:flex-col">

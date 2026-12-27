@@ -61,7 +61,7 @@ export function Shell({ mode, name, role, look, badges, station, children }: {
         key={item.to}
         href={path(mode, item.to)}
         aria-current={active ? "page" : undefined}
-        className={`relative flex items-center rounded-2xl font-extrabold no-underline ${stacked ? "flex-1 flex-col gap-0.5 py-2 text-small" : "gap-3 px-4 py-3"} ${
+        className={`relative flex items-center font-extrabold no-underline ${stacked ? "flex-1 flex-col gap-0.5 rounded-full py-2 text-small" : "gap-3 rounded-2xl px-4 py-3"} ${
           active ? "bg-tint text-berry" : "text-muted hover:bg-tint/60"
         }`}
       >
@@ -87,7 +87,7 @@ export function Shell({ mode, name, role, look, badges, station, children }: {
         </Link>
       </header>
 
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 self-start border-r border-line bg-white p-5 lg:flex">
+      <aside className="glass sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 self-start border-r border-line/60 p-5 lg:flex">
         <p className="mb-6 flex items-center gap-3 text-lead font-extrabold"><Logo size={38} />NutriSync</p>
         <nav aria-label="Main" className="grid gap-1">{items.map((i) => link(i, false))}</nav>
         <div className="mt-auto flex items-center gap-3">
@@ -101,7 +101,7 @@ export function Shell({ mode, name, role, look, badges, station, children }: {
 
       <main id="main" className="mx-auto w-full min-w-0 max-w-5xl px-5 pb-32 pt-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</main>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex gap-1 rounded-t-3xl bg-white px-3 pb-3 pt-2 shadow-[0_-8px_28px_rgb(179_27_91/0.12)] lg:hidden">
+      <nav aria-label="Main" className="glass fixed inset-x-3 bottom-3 z-20 flex gap-1 rounded-full border border-white p-1.5 shadow-[0_10px_30px_rgb(58_31_46/0.18)] lg:hidden">
         {main.map((i) => link(i, true))}
       </nav>
     </div>

@@ -10,7 +10,7 @@ export function ActionButton({ action, label, className = "btn" }: {
   const [pending, start] = useTransition();
   const [error, setError] = useState("");
   return (
-    <div className="grid gap-2">
+    <div className="grid justify-items-start gap-2">
       <button type="button" className={className} disabled={pending}
         onClick={() => start(async () => setError((await action())?.error ?? ""))}>
         {pending ? "Saving" : label}

@@ -7,6 +7,7 @@ import { PageHead } from "@/components/ui";
 import { questionAnswered, vitalSeen } from "@/app/actions";
 import { ActionButton } from "@/components/action-button";
 import { HoldThread } from "@/components/meal-actions";
+import { Filtered } from "@/components/filtered";
 import { listAlerts } from "@/lib/alerts";
 import { listConsultations } from "@/lib/consults";
 import { listEscalations } from "@/lib/escalations";
@@ -33,23 +34,34 @@ export default async function AlertsPage({ params }: PageProps<"/[mode]/alerts">
   return (
     <>
       <PageHead title="Alerts" sub="What couldn’t be had, and what hasn’t been marked since yesterday" />
+      <Filtered tabs={[
+        { key: "questions", label: "Questions", count: passed.length },
+        { key: "requests", label: "Requests", count: requests.length },
+        { key: "held", label: "Held meals", count: holds.length },
+        { key: "referrals", label: "Referrals", count: notes.length },
+        { key: "unavailable", label: "Not available", count: reports.length },
+        { key: "unmarked", label: "Not marked", count: missed.length },
+      ]}>
       {!!breaches.length && (
         <section className="mb-6" aria-labelledby="vital-alerts-title">
           <h2 id="vital-alerts-title" className="mb-3">Vital signs over the limit</h2>
           <ul className="grid gap-3 lg:grid-cols-2">
             {breaches.map((a) => (
-              <li key={a.id} className="card grid gap-2 !p-4">
-                <p className="font-extrabold"><Link href={path(mode, `/patients/${a.patientId}/vitals`)}>{a.patient}</Link></p>
+              <li key={a.id} className="card card-vital flex items-start gap-3 !p-4">
+                <KindIcon glyph="vitals" />
+                <div className="grid min-w-0 flex-1 gap-2">
+                <p className="card-title font-extrabold"><Link href={path(mode, `/patients/${a.patientId}/vitals`)}>{a.patient}</Link></p>
                 {a.breaches.map((b) => <p key={b.key} className="font-bold text-amber">⚠ {b.label} {b.value} is {b.side} the limit of {b.limit}</p>)}
                 <p className="text-small text-muted">{a.by}, {dateTime(a.at)}</p>
-                {viewer.role !== "dietitian" && <ActionButton action={vitalSeen.bind(null, mode, a.id)} label="✓ Mark as seen" className="btn btn-small" />}
+                {viewer.role !== "dietitian" && <ActionButton action={vitalSeen.bind(null, mode, a.id)} label="✓ Mark as seen" className="btn btn-small justify-self-start" />}
+                </div>
               </li>
             ))}
           </ul>
         </section>
       )}
       {!!passed.length && (
-        <section className="mb-6" aria-labelledby="passed-title">
+        <section data-part="questions" className="mb-6" aria-labelledby="passed-title">
           <h2 id="passed-title" className="mb-3">Questions passed to you</h2>
           <ul className="grid gap-3 lg:grid-cols-2">
             {passed.map((e) => (
@@ -64,7 +76,7 @@ export default async function AlertsPage({ params }: PageProps<"/[mode]/alerts">
         </section>
       )}
       {!!requests.length && (
-        <section className="mb-6" aria-labelledby="requests-title">
+        <section data-part="requests" className="mb-6" aria-labelledby="requests-title">
           <h2 id="requests-title" className="mb-3">Consultation requests</h2>
           <ul className="grid gap-3 lg:grid-cols-2">
             {requests.map((c) => (
@@ -74,7 +86,7 @@ export default async function AlertsPage({ params }: PageProps<"/[mode]/alerts">
         </section>
       )}
       {!!holds.length && (
-        <section className="mb-6" aria-labelledby="holds-title">
+        <section data-part="held" className="mb-6" aria-labelledby="holds-title">
           <h2 id="holds-title" className="mb-3">Meals on hold</h2>
           <ul className="grid gap-3 lg:grid-cols-2">
             {holds.map((h) => (
@@ -87,7 +99,7 @@ export default async function AlertsPage({ params }: PageProps<"/[mode]/alerts">
         </section>
       )}
       {!!notes.length && (
-        <section className="mb-6" aria-labelledby="notes-title">
+        <section data-part="referrals" className="mb-6" aria-labelledby="notes-title">
           <h2 id="notes-title" className="mb-3">Referral notes</h2>
           <ul className="grid gap-3 lg:grid-cols-2">{notes.map((r) => <li key={r.id}><ReferralCard mode={mode} referral={r} /></li>)}</ul>
         </section>
@@ -99,15 +111,17 @@ export default async function AlertsPage({ params }: PageProps<"/[mode]/alerts">
           <p className="mt-2 text-muted">Nothing needs your attention right now.</p>
         </section>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <section aria-label="Not available">
+        <div className="columns grid items-start gap-6">
+          <section data-part="unavailable" aria-label="Not available">
             <h2 className="mb-3">Not available</h2>
             {!reports.length && <p className="card card-tint">No new reports.</p>}
             <ul className="grid gap-3">
               {reports.map((r) => (
-                <li key={r.id} className="card grid gap-3 !p-4 sm:!p-5">
+                <li key={r.id} className={`card ${r.medicine ? "card-medicine" : "card-meal"} flex items-start gap-3 !p-4 sm:!p-5`}>
+                  <KindIcon glyph={r.medicine ? "medicine" : "Lunch"} size={44} />
+                  <div className="grid min-w-0 flex-1 gap-3">
                   <div>
-                    <p className="font-extrabold"><Link href={path(mode, `/patients/${r.patientId}`)}>{r.patient}</Link></p>
+                    <p className="card-title font-extrabold"><Link href={path(mode, `/patients/${r.patientId}`)}>{r.patient}</Link></p>
                     <p>{r.wanted} wasn’t available.</p>
                     <p className={r.instead ? "" : "font-bold text-amber"}>
                       {r.instead ? `Switched to ${r.instead}.` : `⚠ No replacement. Please contact ${firstName(r.patient)}.`}
@@ -115,20 +129,21 @@ export default async function AlertsPage({ params }: PageProps<"/[mode]/alerts">
                     <p className="text-small text-muted">{r.by}, {dateTime(r.at)}</p>
                   </div>
                   <SeenButton mode={mode} reportId={r.id} about={`${r.wanted} for ${r.patient}`} />
+                  </div>
                 </li>
               ))}
             </ul>
           </section>
-          <section aria-label="Not marked">
+          <section data-part="unmarked" aria-label="Not marked">
             <h2 className="mb-3">Not marked</h2>
             {!missed.length && <p className="card card-tint">Everything due so far has been marked.</p>}
             <ul className="grid gap-3">
               {missed.map((m) => (
                 <li key={`${m.patientId}-${m.date}-${m.time}-${m.title}`}>
-                  <Link href={path(mode, `/patients/${m.patientId}`)} className="card card-link flex items-center gap-4 !p-4">
+                  <Link href={path(mode, `/patients/${m.patientId}`)} className={`card card-link ${m.kind === "medicine" ? "card-medicine" : "card-meal"} flex items-center gap-4 !p-4`}>
                     <KindIcon glyph={m.kind === "medicine" ? "medicine" : (m.title as "Lunch")} size={44} />
                     <span className="min-w-0 flex-1 leading-tight">
-                      <span className="block font-extrabold">{m.patient}</span>
+                      <span className="card-title block font-extrabold">{m.patient}</span>
                       <span className="block">{m.title}</span>
                       <span className="text-small text-muted">{shortDay(m.date)}, {clock(m.time)}</span>
                     </span>
@@ -139,6 +154,7 @@ export default async function AlertsPage({ params }: PageProps<"/[mode]/alerts">
           </section>
         </div>
       )}
+      </Filtered>
     </>
   );
 }

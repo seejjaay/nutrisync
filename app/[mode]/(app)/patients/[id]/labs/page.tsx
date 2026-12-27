@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { KindIcon } from "@/components/art";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addLab, strikeLabResult } from "@/app/actions";
@@ -29,7 +30,7 @@ export default async function LabsPage({ params }: PageProps<"/[mode]/patients/[
       <div className="grid items-start gap-5 lg:grid-cols-2">
         {records && (
           <section className="card" aria-labelledby="add-lab-title">
-            <h2 id="add-lab-title" className="mb-3">Add a result</h2>
+            <h2 id="add-lab-title" className="mb-3 flex items-center gap-3"><KindIcon glyph="lab" size={34} />Add a result</h2>
             <ActionForm action={addLab.bind(null, mode, id)} submit="Save result">
               <label><span className="label">Test</span><input className="field" name="test" maxLength={80} required autoComplete="off" /></label>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -42,7 +43,7 @@ export default async function LabsPage({ params }: PageProps<"/[mode]/patients/[
           </section>
         )}
         <section className="card" aria-labelledby="labs-title">
-          <h2 id="labs-title" className="mb-3">Results</h2>
+          <h2 id="labs-title" className="mb-3 flex items-center gap-3"><KindIcon glyph="lab" size={34} />Results</h2>
           {!labs.length && <p className="text-muted">No results recorded yet.</p>}
           <ul className="grid gap-3">
             {labs.map((l) => (
