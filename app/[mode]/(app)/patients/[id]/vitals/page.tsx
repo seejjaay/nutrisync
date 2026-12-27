@@ -5,6 +5,7 @@ import { addVitals, saveVitalPlan, vitalSeen } from "@/app/actions";
 import { ActionButton } from "@/components/action-button";
 import { ActionForm } from "@/components/forms";
 import { PageHead } from "@/components/ui";
+import { VitalCharts } from "@/components/vital-charts";
 import { dateTime } from "@/lib/format";
 import { path } from "@/lib/mode";
 import { getPatient } from "@/lib/people";
@@ -80,6 +81,11 @@ export default async function VitalsPage({ params }: PageProps<"/[mode]/patients
           </section>
         </div>
 
+        <div className="grid gap-5">
+        <section className="card" aria-labelledby="trends-title">
+          <h2 id="trends-title" className="mb-3">Trends</h2>
+          <VitalCharts rows={chart.rows} limits={limits} />
+        </section>
         <section className="card" aria-labelledby="history-title">
           <h2 id="history-title" className="mb-3">Readings</h2>
           {!chart.rows.length && <p className="text-muted">Nothing recorded yet.</p>}
@@ -96,6 +102,7 @@ export default async function VitalsPage({ params }: PageProps<"/[mode]/patients
             ))}
           </ul>
         </section>
+        </div>
       </div>
     </>
   );

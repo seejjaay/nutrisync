@@ -7,7 +7,7 @@ import { db, rows } from "./db";
 import { canSee, visibleIds } from "./people";
 import { snapshotOf } from "./progress";
 import { getDay } from "./routines";
-import { allergyHits, dietOf, foodById, type Feeding, type Routine } from "./routine";
+import { allergyHits, dietOf, foodOf, type Feeding, type Routine } from "./routine";
 import { isStaff } from "./rules";
 import { mealSlots, NOTICE_MINUTES, noticeOut, type Slot } from "./tickets";
 import type { Result, Role, Viewer } from "./types";
@@ -117,7 +117,7 @@ async function tickets(clinicId: string, patients: Inpatient[], from: number, to
     const print = fingerprint(p, slot);
     const hold = open.find(same(p, slot));
     const foods = slot.item.foods.flatMap((e) => {
-      const food = foodById(e.foodId);
+      const food = foodOf(e);
       return food ? [{ food, servings: e.servings }] : [];
     });
     const { diet, restrictions, feeding } = dietOf(p.routine!);

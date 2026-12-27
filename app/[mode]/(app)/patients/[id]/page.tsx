@@ -79,7 +79,7 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
           </Link>
         </span>
       </section>
-      <nav aria-label="Monitoring" className="mb-5 grid gap-3 sm:grid-cols-2">
+      <nav aria-label="Monitoring" className="mb-5 grid gap-3 sm:grid-cols-3">
         <Link href={path(mode, `/patients/${patient.id}/feeding`)} className="card card-link card-medicine !p-4">
           <span className="block font-extrabold">Feeding and fluids ›</span>
           <span className="text-small text-muted">Tube and IV feeds, intake and output</span>
@@ -87,6 +87,10 @@ export default async function PatientPage({ params }: PageProps<"/[mode]/patient
         <Link href={path(mode, `/patients/${patient.id}/vitals`)} className="card card-link card-meal !p-4">
           <span className="block font-extrabold">Vital signs ›</span>
           <span className="text-small text-muted">Readings, limits and check schedule</span>
+        </Link>
+        <Link href={path(mode, `/patients/${patient.id}/labs`)} className="card card-link !p-4">
+          <span className="block font-extrabold">Lab results ›</span>
+          <span className="text-small text-muted">Results as the lab reported them</span>
         </Link>
       </nav>
 

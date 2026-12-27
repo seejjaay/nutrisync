@@ -90,11 +90,20 @@ export async function seedHospital(clinic_id: string, who: Who) {
     fluid("teresa", "in", "drink", 240, 90), fluid("teresa", "out", "urine", 300, 30),
   ]));
 
+  const lab = (patient: string, test: string, result: string, unit: string) =>
+    ({ clinic_id, patient_id: who[patient].id, test, result, unit, taken_on: start, recorded_by_name: nurse });
+  rows(await db().from("lab_results").insert([
+    lab("teresa", "Fasting blood sugar", "98", "mg/dL"), lab("teresa", "Sodium", "141", "mmol/L"), lab("teresa", "Potassium", "4.2", "mmol/L"),
+    lab("andres", "Albumin", "3.1", "g/dL"), lab("grace", "HbA1c", "7.4", "%"),
+  ]));
+
   // Teresa has limits typed by her doctor, and one reading over them.
   rows(await db().from("vital_plans").insert({
     clinic_id, patient_id: who.teresa.id, limits: { temp: { max: 38 }, sys: { min: 90, max: 140 } }, every_minutes: 240, set_by_name: who["dr-sy"].name,
   }));
   rows(await db().from("vitals").insert([
+    { clinic_id, patient_id: who.teresa.id, at: ago(730), readings: { temp: 36.8, pulse: 78, sys: 124, dia: 78 }, breaches: [], recorded_by_name: nurse },
+    { clinic_id, patient_id: who.teresa.id, at: ago(490), readings: { temp: 36.9, pulse: 80, sys: 130, dia: 82 }, breaches: [], recorded_by_name: nurse },
     { clinic_id, patient_id: who.teresa.id, at: ago(250), readings: { temp: 37.1, pulse: 82, sys: 128, dia: 80 }, breaches: [], recorded_by_name: nurse },
     { clinic_id, patient_id: who.teresa.id, at: ago(12), readings: { temp: 38.4, pulse: 96, sys: 132, dia: 84 }, breaches: [{ key: "temp", label: "Temperature", value: 38.4, limit: 38, side: "above" }], recorded_by_name: nurse },
   ]));

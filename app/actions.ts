@@ -10,8 +10,11 @@ import * as chat from "@/lib/chat";
 import * as consults from "@/lib/consults";
 import * as escalations from "@/lib/escalations";
 import * as feeding from "@/lib/feeding";
+import * as labs from "@/lib/labs";
 import { demoEnabled, isMode, path, type Mode } from "@/lib/mode";
 import * as meals from "@/lib/meals";
+import * as ownFoods from "@/lib/own-foods";
+import type { Food } from "@/lib/foods";
 import * as people from "@/lib/people";
 import * as referrals from "@/lib/referrals";
 import * as routines from "@/lib/routines";
@@ -303,6 +306,25 @@ export async function addFluid(mode: Mode, patientId: string, form: FormData): P
 
 export async function strikeEntry(mode: Mode, id: number, form: FormData): Promise<FormState> {
   return answer(await feeding.strikeFluid(await requireViewer(mode, CLINICAL), Number(id), text(form, "reason")), "Struck out");
+}
+
+export async function addOwnFood(mode: Mode, input: Record<string, unknown>): Promise<{ error?: string; food?: Food }> {
+  const result = await ownFoods.addFood(await requireViewer(mode, CLINICAL), input);
+  return result.ok ? { food: result.food } : { error: result.error };
+}
+
+export async function removeOwnFood(mode: Mode, id: string): Promise<FormState> {
+  return answer(await ownFoods.removeFood(await requireViewer(mode, CLINICAL), String(id)));
+}
+
+export async function addLab(mode: Mode, patientId: string, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer(mode, CLINICAL);
+  const input = Object.fromEntries(["test", "result", "unit", "takenOn", "note"].map((k) => [k, text(form, k)]));
+  return answer(await labs.recordLab(viewer, String(patientId), input), "Result saved");
+}
+
+export async function strikeLabResult(mode: Mode, id: number, form: FormData): Promise<FormState> {
+  return answer(await labs.strikeLab(await requireViewer(mode, CLINICAL), Number(id), text(form, "reason")), "Struck out");
 }
 
 export async function addVitals(mode: Mode, patientId: string, form: FormData): Promise<FormState> {

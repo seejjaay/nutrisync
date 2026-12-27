@@ -10,7 +10,8 @@ export const LATE_AFTER_MINUTES = 60;
 
 export const FEEDING_LABEL = { oral: "By mouth", tube: "Tube (enteral)", iv: "IV (parenteral)" } as const;
 export type Feeding = keyof typeof FEEDING_LABEL;
-export type FoodEntry = { foodId: string; servings: number };
+/** `custom` is the plan's own copy of a food the clinic added; built-in foods are looked up by id. */
+export type FoodEntry = { foodId: string; servings: number; custom?: Food };
 type Common = { id: string; days: number[]; start: string; end: string; note: string };
 export type MealItem = Common & { kind: "meal"; meal: (typeof MEALS)[number]; time: string; foods: FoodEntry[] };
 export type MedicineItem = Common & {
@@ -44,12 +45,13 @@ export const emptyRoutine = (): Routine => ({
 
 const byId = new Map(FOODS.map((f) => [f.id, f]));
 export const foodById = (id: string) => byId.get(id);
+export const foodOf = (entry: FoodEntry) => byId.get(entry.foodId) ?? (entry.custom?.id === entry.foodId ? entry.custom : undefined);
 
 export const itemTitle = (item: Item) => (item.kind === "meal" ? item.meal : `${item.name} ${item.strength}`.trim());
 
 export const itemDetail = (item: Item) =>
   item.kind === "meal"
-    ? item.foods.map((e) => `${foodById(e.foodId)?.name ?? "Unknown food"}${e.servings !== 1 ? ` × ${e.servings}` : ""}`).join(", ")
+    ? item.foods.map((e) => `${foodOf(e)?.name ?? "Unknown food"}${e.servings !== 1 ? ` × ${e.servings}` : ""}`).join(", ")
     : `${item.amount}, ${TIMINGS[item.timing].toLowerCase()}`;
 
 /** 0 is Sunday. */
@@ -107,7 +109,7 @@ export type Nutrition = { calories: number; sugarG: number; sodiumMg: number; /*
 export function nutrition(entries: FoodEntry[]): Nutrition {
   const total = { calories: 0, sugarG: 0, sodiumMg: 0, partial: false };
   for (const entry of entries) {
-    const food = foodById(entry.foodId);
+    const food = foodOf(entry);
     if (!food) continue;
     total.calories += food.calories * entry.servings;
     total.sugarG += (food.sugarG ?? 0) * entry.servings;
@@ -133,6 +135,7 @@ export function busiestDay(routine: Routine): Nutrition {
 const ALSO: Record<string, string[]> = {
   seafood: ["fish", "shellfish"], shellfish: ["shellfish"], crab: ["shellfish"], shrimp: ["shellfish"], prawn: ["shellfish"],
   nut: ["peanut"], dairy: ["milk"], lactose: ["milk"], gluten: ["wheat"], soya: ["soy"], soybean: ["soy"],
+  cashew: ["nut"], almond: ["nut"], walnut: ["nut"], pistachio: ["nut"], pili: ["nut"],
   bangus: ["milkfish"], monggo: ["mung"], camote: ["sweet", "potato"], kalabasa: ["squash"],
 };
 const singular = (word: string) => word.replace(/([^s])s$/, "$1");
@@ -140,7 +143,7 @@ const words = (text: string) => text.toLowerCase().split(/[^a-z]+/).filter(Boole
 
 /** The allergies this food runs into. Whole words only, so "egg" is not found in "eggplant". */
 export function allergyHits(food: Food, allergies: string[]): string[] {
-  const has = new Set([...words(food.name), ...food.allergens]);
+  const has = new Set([...words(food.name), ...food.allergens.flatMap(words)]);
   return allergies.filter((allergy) =>
     words(allergy).some((word) => has.has(word) || (ALSO[word] ?? []).some((w) => has.has(w))));
 }
@@ -164,7 +167,7 @@ function target(value: unknown, max: number, label: string): number | null {
   return Math.round(n);
 }
 
-function cleanItem(raw: Record<string, unknown>, allergies: string[]): Item {
+function cleanItem(raw: Record<string, unknown>, allergies: string[], own: Food[]): Item {
   const id = raw.id;
   need(typeof id === "string" && UUID.test(id), "Something went wrong with one item. Reload and try again.");
   const kind = raw.kind === "meal" ? "meal" : raw.kind === "medicine" ? "medicine" : null;
@@ -185,13 +188,13 @@ function cleanItem(raw: Record<string, unknown>, allergies: string[]): Item {
     need(typeof raw.time === "string" && TIME.test(raw.time), `${meal}: enter a time.`);
     need(Array.isArray(raw.foods) && raw.foods.length > 0 && raw.foods.length <= 20, `${meal}: add at least one food.`);
     const foods = raw.foods.map((entry: Record<string, unknown>) => {
-      const food = foodById(String(entry?.foodId));
+      const food = foodById(String(entry?.foodId)) ?? own.find((f) => f.id === entry?.foodId);
       need(food, `${meal}: one of the foods isn't in the list.`);
       const servings = Number(entry.servings);
       need(servings >= 0.25 && servings <= 10, `${meal}: check the number of portions for ${food.name}.`);
       const hit = allergyHits(food, allergies);
       need(!hit.length, `${food.name} can't be added: the patient is allergic to ${hit.join(", ")}.`);
-      return { foodId: food.id, servings };
+      return { foodId: food.id, servings, ...(food.own ? { custom: food } : {}) };
     });
     return { ...common, kind, meal, time: raw.time, foods };
   }
@@ -213,12 +216,12 @@ function cleanItem(raw: Record<string, unknown>, allergies: string[]): Item {
 }
 
 /** Rebuilds a routine from whatever was sent, keeping only known, checked fields. */
-export function cleanRoutine(input: unknown, foodAllergies: string[]): { ok: true; routine: Routine } | { ok: false; error: string } {
+export function cleanRoutine(input: unknown, foodAllergies: string[], ownFoods: Food[] = []): { ok: true; routine: Routine } | { ok: false; error: string } {
   try {
     const raw = input as Record<string, unknown> | null;
     need(raw && typeof raw === "object" && Array.isArray(raw.items), "Nothing to save.");
     need(raw.items.length <= 60, "That is too many items for one routine.");
-    const items = raw.items.map((i: Record<string, unknown>) => cleanItem(i ?? {}, foodAllergies));
+    const items = raw.items.map((i: Record<string, unknown>) => cleanItem(i ?? {}, foodAllergies, ownFoods));
     need(new Set(items.map((i) => i.id)).size === items.length, "Two items share an id. Reload and try again.");
     const targets = (raw.targets ?? {}) as Record<string, unknown>;
     const prescribedOn = line(raw.prescribedOn, 10);

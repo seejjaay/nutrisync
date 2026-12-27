@@ -7,6 +7,7 @@ import { manilaDate } from "@/lib/age";
 import { CLINICAL } from "@/lib/rules";
 import { dateTime } from "@/lib/format";
 import { path } from "@/lib/mode";
+import { listFoods } from "@/lib/own-foods";
 import { getPatient } from "@/lib/people";
 import { getEditor } from "@/lib/routines";
 import { pageMode, requireViewer } from "@/lib/session";
@@ -41,6 +42,7 @@ export default async function BuilderPage({ params }: PageProps<"/[mode]/patient
         unpublished={editor.unpublished}
         today={manilaDate()}
         prescriber={viewer.role === "doctor" ? viewer.name : ""}
+        ownFoods={await listFoods(viewer)}
       />
     </>
   );

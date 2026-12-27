@@ -5,6 +5,7 @@ import { confirmArrival, markDone, vitalSeen } from "@/app/actions";
 import { ActionButton } from "@/components/action-button";
 import { KindIcon, Plate } from "@/components/art";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { Chime } from "@/components/chime";
 import { TicketCard } from "@/components/ticket";
 import { Avatar, PageHead } from "@/components/ui";
 import { wardBoard } from "@/lib/admissions";
@@ -28,11 +29,24 @@ export default async function StationPage({ params }: PageProps<"/[mode]/station
   const held = station.tickets.filter((t) => t.hold).length;
   const here = new Set(board.patients.map((p) => p.id));
   const breaches = allAlerts.filter((a) => here.has(a.patientId));
+  // What should make a sound when it first shows up. Not the nurse's own reports and replies.
+  const notices = [
+    ...board.incoming.map((p) => `in-${p.id}`),
+    ...breaches.map((a) => `vital-${a.id}`),
+    ...checks.map((c) => `check-${c.patientId}`),
+    ...feeds.map((f) => `feed-${f.orderId}-${f.time}`),
+    ...station.medicines.map((m) => `med-${m.patientId}-${m.itemId}-${m.time}`),
+    ...station.tickets.flatMap((t) => [
+      `meal-${t.patientId}-${t.itemId}-${t.date}`,
+      ...(t.hold && t.hold.by !== viewer.name ? [`hold-${t.hold.id}`] : []),
+      ...(t.hold?.replies.flatMap((r, i) => (r.sender === viewer.name ? [] : [`reply-${t.hold!.id}-${i}`])) ?? []),
+    ]),
+  ];
 
   return (
     <>
       <AutoRefresh />
-      <PageHead title={`${board.ward.name} station`} sub={`${station.tickets.length} meal${station.tickets.length === 1 ? "" : "s"} due within the hour${held ? `, ${held} on hold` : ""}. Updates by itself.`} />
+      <PageHead title={`${board.ward.name} station`} sub={`${station.tickets.length} meal${station.tickets.length === 1 ? "" : "s"} due within the hour${held ? `, ${held} on hold` : ""}. Updates by itself.`} action={<Chime notices={notices} />} />
 
       {!!board.incoming.length && (
         <section className="mb-6" aria-labelledby="incoming-title">

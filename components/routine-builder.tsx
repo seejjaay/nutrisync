@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { saveRoutine } from "@/app/actions";
+import { removeOwnFood, saveRoutine } from "@/app/actions";
 import { FOODS, type Food } from "@/lib/foods";
 import { clock } from "@/lib/format";
 import { MEDICINE_NAMES } from "@/lib/medicines";
 import type { Mode } from "@/lib/mode";
 import {
-  allergyHits, busiestDay, DAY_NAMES, dietOf, FEEDING_LABEL, foodById, itemDetail, itemTitle, MEALS, nutrition, TIMINGS,
+  allergyHits, busiestDay, DAY_NAMES, dietOf, FEEDING_LABEL, foodOf, itemDetail, itemTitle, MEALS, nutrition, TIMINGS,
   type Feeding, type Item, type MealItem, type MedicineItem, type Routine,
 } from "@/lib/routine";
 import { KindIcon } from "./art";
+import { FoodForm } from "./food-form";
 
 const MEAL_TIMES = { Breakfast: "07:00", Lunch: "12:00", Dinner: "18:30", Snack: "15:00" };
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -52,37 +53,51 @@ function Dates({ item, update }: { item: Item; update: (patch: Partial<Item>) =>
   );
 }
 
-function FoodPicker({ allergies, chosen, onAdd }: { allergies: string[]; chosen: string[]; onAdd: (food: Food) => void }) {
+type Own = { mode: Mode; foods: Food[]; onNew: (food: Food) => void; onRemoved: (id: string) => void };
+
+function FoodPicker({ allergies, chosen, own, onAdd }: { allergies: string[]; chosen: string[]; own: Own; onAdd: (food: Food) => void }) {
   const [query, setQuery] = useState("");
+  const [notice, setNotice] = useState("");
   const term = query.trim().toLowerCase();
   const found = term
-    ? FOODS.filter((f) => !chosen.includes(f.id) && `${f.name} ${f.group}`.toLowerCase().includes(term)).slice(0, 8)
+    ? [...own.foods, ...FOODS].filter((f) => !chosen.includes(f.id) && `${f.name} ${f.group}`.toLowerCase().includes(term)).slice(0, 8)
     : [];
   return (
     <div>
-      <Field label="Add a food"><input className="field" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search rice, fish, banana" /></Field>
+      <Field label="Add a food"><input className="field" type="search" value={query} onChange={(e) => { setQuery(e.target.value); setNotice(""); }} placeholder="Search rice, fish, banana" /></Field>
       {term && (
         <ul className="mt-2 grid gap-2">
           {found.map((food) => {
             const hit = allergyHits(food, allergies);
             return (
-              <li key={food.id}>
-                <button type="button" className="btn btn-small w-full !justify-between !rounded-2xl !text-left" disabled={!!hit.length}
+              <li key={food.id} className="flex gap-2">
+                <button type="button" className="btn btn-small min-w-0 flex-1 !justify-between !rounded-2xl !text-left" disabled={!!hit.length}
                   onClick={() => { onAdd(food); setQuery(""); }}>
-                  <span>{food.name}<span className="block font-normal text-muted">{food.portion}, {food.calories} kcal</span></span>
+                  <span>{food.name}<span className="block font-normal text-muted">{food.portion}, {food.calories} kcal{food.own && ", our food"}</span></span>
                   {hit.length ? <span className="chip chip-alert">⚠ Allergy</span> : <span aria-hidden="true">＋</span>}
                 </button>
+                {food.own && (
+                  <button type="button" className="btn btn-small !px-3" aria-label={`Take ${food.name} off our foods`}
+                    onClick={async () => { if ((await removeOwnFood(own.mode, food.id)).ok) own.onRemoved(food.id); }}>✕</button>
+                )}
               </li>
             );
           })}
           {!found.length && <li className="text-small text-muted">No food found. Try another word.</li>}
         </ul>
       )}
+      <FoodForm mode={own.mode} onAdded={(food) => {
+        own.onNew(food);
+        const hit = allergyHits(food, allergies);
+        if (!hit.length) onAdd(food);
+        setNotice(hit.length ? `${food.name} was saved, but not added here: the patient is allergic to ${hit.join(", ")}.` : `${food.name} was saved and added to this meal.`);
+      }} />
+      {notice && <p role="status" className="notice mt-2 text-small">{notice}</p>}
     </div>
   );
 }
 
-function MealFields({ item, allergies, update }: { item: MealItem; allergies: string[]; update: (patch: Partial<MealItem>) => void }) {
+function MealFields({ item, allergies, own, update }: { item: MealItem; allergies: string[]; own: Own; update: (patch: Partial<MealItem>) => void }) {
   const total = nutrition(item.foods);
   return (
     <>
@@ -94,12 +109,12 @@ function MealFields({ item, allergies, update }: { item: MealItem; allergies: st
         </Field>
         <Field label="Time"><input className="field" type="time" value={item.time} onChange={(e) => update({ time: e.target.value })} /></Field>
       </div>
-      <FoodPicker allergies={allergies} chosen={item.foods.map((f) => f.foodId)}
-        onAdd={(food) => update({ foods: [...item.foods, { foodId: food.id, servings: 1 }] })} />
+      <FoodPicker allergies={allergies} chosen={item.foods.map((f) => f.foodId)} own={own}
+        onAdd={(food) => update({ foods: [...item.foods, { foodId: food.id, servings: 1, ...(food.own ? { custom: food } : {}) }] })} />
       {!!item.foods.length && (
         <ul className="grid gap-2">
           {item.foods.map((entry, i) => {
-            const food = foodById(entry.foodId);
+            const food = foodOf(entry);
             return (
               <li key={entry.foodId} className="flex flex-wrap items-center gap-3 rounded-2xl bg-mint-tint p-3">
                 <span className="min-w-40 flex-1 leading-tight">
@@ -183,10 +198,12 @@ function MedicineFields({ item, medicineAllergies, update }: { item: MedicineIte
   );
 }
 
-export function RoutineBuilder({ mode, patientId, foodAllergies, medicineAllergies, start, startRevision, unpublished, today, prescriber }: {
+export function RoutineBuilder({ mode, patientId, foodAllergies, medicineAllergies, start, startRevision, unpublished, today, prescriber, ownFoods }: {
   mode: Mode; patientId: string; foodAllergies: string[]; medicineAllergies: string;
-  start: Routine; startRevision: number; unpublished: boolean; today: string; prescriber: string;
+  start: Routine; startRevision: number; unpublished: boolean; today: string; prescriber: string; ownFoods: Food[];
 }) {
+  const [foods, setFoods] = useState(ownFoods);
+  const own: Own = { mode, foods, onNew: (food) => setFoods((f) => [...f, food]), onRemoved: (id) => setFoods((f) => f.filter((x) => x.id !== id)) };
   const [routine, setRoutine] = useState<Routine>(() =>
     start.prescribedBy || start.items.length ? start : { ...start, prescribedBy: prescriber, prescribedOn: prescriber ? today : "" });
   const [revision, setRevision] = useState(startRevision);
@@ -266,7 +283,7 @@ export function RoutineBuilder({ mode, patientId, foodAllergies, medicineAllergi
               {shown && (
                 <div className="mt-5 grid gap-4 border-t border-line pt-5">
                   {item.kind === "meal"
-                    ? <MealFields item={item} allergies={foodAllergies} update={(patch) => update(item.id, patch)} />
+                    ? <MealFields item={item} allergies={foodAllergies} own={own} update={(patch) => update(item.id, patch)} />
                     : <MedicineFields item={item} medicineAllergies={medicineAllergies} update={(patch) => update(item.id, patch)} />}
                   <Days days={item.days} onChange={(days) => update(item.id, { days })} />
                   <Dates item={item} update={(patch) => update(item.id, patch)} />

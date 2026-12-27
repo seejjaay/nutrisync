@@ -11,7 +11,9 @@ export type Food = {
   sugarG: number | null;
   sodiumMg: number | null;
   /** The USDA FoodData Central record these numbers come from. */
-  usda: number;
+  usda?: number;
+  /** Added by the clinic's own care team. */
+  own?: boolean;
 };
 
 export const FOODS: Food[] = [

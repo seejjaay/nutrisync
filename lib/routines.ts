@@ -5,9 +5,11 @@ import { audit } from "./audit";
 import { db, rows } from "./db";
 import { canSee, foodAllergiesOf } from "./people";
 import { progressFor, snapshotOf, weekEnding, type Logged, type Progress, type Snapshot, type Version } from "./progress";
+import type { Food } from "./foods";
+import { allFoods } from "./own-foods";
 import { swapsFor } from "./swaps";
 import {
-  allergyHits, asNeededOn, beforePlan, cleanRoutine, dietOf, dueOn, emptyRoutine, foodById, type FoodEntry, type Item, type MedicineItem, type Routine,
+  allergyHits, asNeededOn, beforePlan, cleanRoutine, dietOf, dueOn, emptyRoutine, foodById, foodOf, type FoodEntry, type Item, type MedicineItem, type Routine,
 } from "./routine";
 import { isStaff } from "./rules";
 import type { Result, Viewer } from "./types";
@@ -108,19 +110,20 @@ export async function getEditor(viewer: Viewer, patientId: string): Promise<Edit
   if (!(await mayEdit(viewer, patientId))) return null;
   const [draft, published] = await Promise.all([draftRow(viewer, patientId), latest(viewer, patientId)]);
   const routine = (draft?.content as Routine | undefined) ?? published?.routine ?? emptyRoutine();
+  const ownFoods = draft ? await allFoods(viewer.clinicId) : [];
   return {
     routine,
     revision: draft?.revision ?? 0,
     updatedBy: draft?.updated_by_name ?? "",
     updatedAt: draft?.updated_at ?? null,
     published: published && { version: published.version, publishedBy: published.publishedBy, publishedAt: published.publishedAt },
-    unpublished: !!draft && JSON.stringify(cleaned(draft.content)) !== JSON.stringify(cleaned(published?.routine)),
+    unpublished: !!draft && JSON.stringify(cleaned(draft.content, ownFoods)) !== JSON.stringify(cleaned(published?.routine, ownFoods)),
   };
 }
 
 // The database may reorder keys inside saved JSON, so compare through the same rebuild.
-const cleaned = (content: unknown) => {
-  const result = cleanRoutine(content, []);
+const cleaned = (content: unknown, ownFoods: Food[]) => {
+  const result = cleanRoutine(content, [], ownFoods);
   return result.ok ? result.routine : content;
 };
 
@@ -128,7 +131,7 @@ export async function saveRoutine(
   viewer: Viewer, patientId: string, revision: number, input: unknown, publish: boolean,
 ): Promise<Result<{ revision: number; version: number | null }>> {
   if (!(await mayEdit(viewer, patientId))) return { ok: false, error: "You don't have access to change this routine." };
-  const checked = cleanRoutine(input, await foodAllergiesOf(viewer, patientId));
+  const checked = cleanRoutine(input, await foodAllergiesOf(viewer, patientId), await allFoods(viewer.clinicId));
   if (!checked.ok) return checked;
   // Someone fed only by mouth needs something to eat or take; a tube or IV plan can stand on its own.
   if (publish && !checked.routine.items.length && dietOf(checked.routine).feeding.join() === "oral") return { ok: false, error: "Add at least one meal or medicine before publishing." };
@@ -177,7 +180,7 @@ export async function getDay(viewer: Viewer, patientId: string, at = new Date())
       const options = swapsFor({ target: current[i], meal: [...current, original], day: planned, targets: routine.targets, allergies });
       return {
         foodId: original.foodId,
-        name: foodById(original.foodId)?.name ?? "Unknown food",
+        name: foodOf(original)?.name ?? "Unknown food",
         swap: chosen ? { foodId: chosen, name: foodById(chosen)!.name } : null,
         reported: mine.some((r) => r.food_id === original.foodId),
         options: options.map((f) => ({ foodId: f.id, name: f.name, portion: f.portion })),
@@ -248,7 +251,7 @@ export async function mark(viewer: Viewer, patientId: string, itemId: string, ti
       .eq("item_id", itemId).eq("due_date", day.date).is("released_at", null));
     if (held.length) return { ok: false, error: "This meal is on hold. Release it first." };
     const allergies = await foodAllergiesOf(viewer, patientId);
-    const unsafe = item.foods.some((e) => { const food = foodById(e.foodId); return !!food && allergyHits(food, allergies).length > 0; });
+    const unsafe = item.foods.some((e) => { const food = foodOf(e); return !!food && allergyHits(food, allergies).length > 0; });
     if (unsafe) return { ok: false, error: "This meal has a food the patient is allergic to. Change the plan first." };
   }
   const slot = time === "now" ? NEEDED : time;

@@ -1,5 +1,5 @@
 import { FOODS, type Food } from "./foods";
-import { allergyHits, foodById, nutrition, type FoodEntry, type Targets } from "./routine";
+import { allergyHits, foodOf, nutrition, type FoodEntry, type Targets } from "./routine";
 
 const KEYS = ["calories", "sugarG", "sodiumMg"] as const;
 
@@ -13,7 +13,7 @@ const isNut = (food: Food) => food.allergens.includes("peanut");
 export function swapsFor({ target, meal, day, targets, allergies }: {
   target: FoodEntry; meal: FoodEntry[]; day: FoodEntry[]; targets: Targets; allergies: string[];
 }): Food[] {
-  const original = foodById(target.foodId);
+  const original = foodOf(target);
   if (!original) return [];
   const planned = nutrition(day);
   const rest = (key: (typeof KEYS)[number]) => planned[key] - (original[key] ?? 0) * target.servings;
