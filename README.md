@@ -154,8 +154,8 @@ Import the repository into Vercel and set `SUPABASE_URL`, `SUPABASE_SECRET_KEY` 
 
 NutriSync is owned by:
 
-- CJ Nicko Rosales
-- Ma. Samantha Grace Orense
+- CJ Nicko B. Rosales
+- Ma. Samantha Grace I. Orense
 
 ## License
 
