@@ -8,7 +8,11 @@ export function greeting(now = new Date()) {
   return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 
-export const firstName = (name: string) => name.split(" ")[0];
+/** How to address someone in passing: a first name, or "Dr." with the surname. */
+export function firstName(name: string) {
+  const words = name.replace(/,.*$/, "").trim().split(/\s+/);
+  return /^dr\.?$/i.test(words[0]) && words.length > 1 ? `Dr. ${words.at(-1)}` : words[0];
+}
 
 /** "07:30" as "7:30 AM". */
 export function clock(time: string) {

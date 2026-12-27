@@ -1,6 +1,7 @@
 import "server-only";
 import { manilaDate } from "./age";
 import { db, rows } from "./db";
+import { seedChat } from "./demo-chat";
 import { seedHistory } from "./demo-history";
 import { sampleRoutines } from "./demo-routines";
 import type { Role } from "./types";
@@ -66,6 +67,10 @@ export async function seedDemo(): Promise<string> {
   await seedHistory(clinic_id, {
     rosa: { patientId: id("rosa"), routine: sample.rosa, markers: [marker("rosa"), marker("liza")] },
     miko: { patientId: id("miko"), routine: sample.miko, markers: [marker("ramon")] },
+  });
+  const who = (persona: string) => ({ ...marker(persona), role: DEMO_PEOPLE.find((p) => p.persona === persona)!.role });
+  await seedChat(clinic_id, {
+    doctor: who("dr-reyes"), nurse: who("nurse-carla"), rosa: who("rosa"), liza: who("liza"), ramon: who("ramon"), miko: id("miko"),
   });
   return clinic_id;
 }

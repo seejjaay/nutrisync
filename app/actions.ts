@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import * as alerts from "@/lib/alerts";
 import * as auth from "@/lib/auth";
+import * as chat from "@/lib/chat";
 import { demoEnabled, isMode, path, type Mode } from "@/lib/mode";
 import * as people from "@/lib/people";
 import * as routines from "@/lib/routines";
@@ -147,4 +148,16 @@ export async function markReportSeen(mode: Mode, reportId: number): Promise<Form
   const result = await alerts.markSeen(viewer, Number(reportId));
   revalidatePath("/", "layout");
   return result.ok ? { ok: true } : { error: result.error };
+}
+
+export async function sendMessage(mode: Mode, thread: string, body: string): Promise<FormState> {
+  const viewer = await requireViewer(mode);
+  const result = await chat.sendMessage(viewer, String(thread), String(body));
+  if (result.ok) revalidatePath("/", "layout");
+  return result.ok ? { ok: true } : { error: result.error };
+}
+
+export async function openedThread(mode: Mode, thread: string) {
+  const viewer = await requireViewer(mode);
+  await chat.markRead(viewer, String(thread));
 }

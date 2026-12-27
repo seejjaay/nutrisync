@@ -13,6 +13,7 @@ const ICONS = {
   routine: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
   people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 11a3 3 0 1 0 0-6M17 14c2.4.5 4 2.6 4 6",
   progress: "M5 20v-8M12 20V5M19 20v-5M3 20h18",
+  messages: "M4 5h16v11H9l-5 4ZM8 9h8M8 12h5",
   alerts: "M6 17v-6a6 6 0 1 1 12 0v6l2 2H4ZM10 21h4",
   team: "M9 4H6v17h12V4h-3M9 3h6v3H9zM12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 17c.6-2.4 5.4-2.4 6 0",
   user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM5 21c0-4 3-6 7-6s7 2 7 6",
@@ -21,10 +22,10 @@ const ICONS = {
 type Item = { to: string; label: string; icon: keyof typeof ICONS };
 
 const HOME_ITEMS: Record<Role, Item[]> = {
-  doctor: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/team", label: "Team", icon: "team" }],
-  nurse: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }],
-  patient: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "My routine", icon: "routine" }, { to: "/progress", label: "Progress", icon: "progress" }],
-  caregiver: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "Routine", icon: "routine" }, { to: "/progress", label: "Progress", icon: "progress" }],
+  doctor: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/messages", label: "Messages", icon: "messages" }, { to: "/team", label: "Team", icon: "team" }],
+  nurse: [{ to: "/patients", label: "Patients", icon: "people" }, { to: "/alerts", label: "Alerts", icon: "alerts" }, { to: "/messages", label: "Messages", icon: "messages" }],
+  patient: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "My routine", icon: "routine" }, { to: "/progress", label: "Progress", icon: "progress" }, { to: "/messages", label: "Messages", icon: "messages" }],
+  caregiver: [{ to: "/today", label: "Today", icon: "today" }, { to: "/routine", label: "Routine", icon: "routine" }, { to: "/progress", label: "Progress", icon: "progress" }, { to: "/messages", label: "Messages", icon: "messages" }],
 };
 
 const Icon = ({ name }: { name: keyof typeof ICONS }) => (
@@ -33,9 +34,14 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => (
   </svg>
 );
 
-export function Shell({ mode, name, role, look, alerts, children }: { mode: Mode; name: string; role: Role; look: Look; alerts: number; children: React.ReactNode }) {
+export function Shell({ mode, name, role, look, alerts, unread, children }: {
+  mode: Mode; name: string; role: Role; look: Look; alerts: number; unread: number; children: React.ReactNode;
+}) {
   const here = withoutMode(usePathname());
-  const items: Item[] = [...HOME_ITEMS[role], { to: "/account", label: "Account", icon: "user" }];
+  // Patients under 18 have no messages. Account sits behind the picture on phones, so the bottom menu stays roomy.
+  const main = HOME_ITEMS[role].filter((i) => !(i.to === "/messages" && look === "child"));
+  const items: Item[] = [...main, { to: "/account", label: "Account", icon: "user" }];
+  const count = (to: string) => (to === "/alerts" ? alerts : to === "/messages" ? unread : 0);
 
   const link = (item: Item, stacked: boolean) => {
     const active = here === item.to || here.startsWith(`${item.to}/`);
@@ -50,9 +56,9 @@ export function Shell({ mode, name, role, look, alerts, children }: { mode: Mode
       >
         <Icon name={item.icon} />
         {item.label}
-        {item.to === "/alerts" && alerts > 0 && (
+        {count(item.to) > 0 && (
           <span className={`chip chip-now !px-2 ${stacked ? "absolute left-1/2 top-0 ml-1" : "ml-auto"}`}>
-            {alerts}
+            {count(item.to)}
             <span className="sr-only"> new</span>
           </span>
         )}
@@ -65,7 +71,9 @@ export function Shell({ mode, name, role, look, alerts, children }: { mode: Mode
       <header className="no-print flex items-center gap-3 px-5 pt-4 lg:hidden">
         <Logo />
         <p className="flex-1 text-lead font-extrabold">NutriSync</p>
-        <Avatar look={look} />
+        <Link href={path(mode, "/account")} aria-label="Account" className="rounded-full">
+          <Avatar look={look} />
+        </Link>
       </header>
 
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-1 self-start border-r border-line bg-white p-5 lg:flex">
@@ -83,7 +91,7 @@ export function Shell({ mode, name, role, look, alerts, children }: { mode: Mode
       <main id="main" className="mx-auto w-full min-w-0 max-w-5xl px-5 pb-32 pt-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</main>
 
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex gap-1 rounded-t-3xl bg-white px-3 pb-3 pt-2 shadow-[0_-8px_28px_rgb(179_27_91/0.12)] lg:hidden">
-        {items.map((i) => link(i, true))}
+        {main.map((i) => link(i, true))}
       </nav>
     </div>
   );

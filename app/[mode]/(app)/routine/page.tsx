@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { KindIcon, Plate } from "@/components/art";
 import { PatientSwitcher } from "@/components/switcher";
 import { PageHead } from "@/components/ui";
 import { clock, dateTime, firstName } from "@/lib/format";
+import { path } from "@/lib/mode";
 import { listPatients } from "@/lib/people";
 import { DAY_NAMES, itemDetail, itemTitle, type Item } from "@/lib/routine";
 import { getPublished } from "@/lib/routines";
@@ -43,6 +45,7 @@ export default async function RoutinePage({ params, searchParams }: PageProps<"/
         sub={published ? `Updated by ${published.publishedBy}, ${dateTime(published.publishedAt)}` : "Set by the care team"}
       />
       {caring && <PatientSwitcher mode={mode} page="/routine" patients={patients} chosen={patient.id} />}
+      {routine && <p className="mb-5"><Link href={path(mode, `/print/${patient.id}`)} className="btn">Print this routine</Link></p>}
       {!routine ? (
         <section className="card py-8 text-center">
           <Plate className="mx-auto w-full max-w-xs" />

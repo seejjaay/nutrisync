@@ -161,4 +161,9 @@
   body { background: #fff; }
   main { max-width: none; padding: 0 !important; }
   .card { box-shadow: none; }
+  /* The printed routine fits a page: smaller type, no frame. */
+  html { font-size: 72%; }
+  body { background: #fff; }
+  .sheet { border: 0; padding: 0; }
+  tr { break-inside: avoid; }
 }
